@@ -7,10 +7,10 @@ import sys
 import shutil
 from io import StringIO
 
+
 class MuhrecRecipe(ConanFile):
     settings = "os", "compiler", "build_type", "arch"
     default_options = {"*:shared": True}
-
     def requirements(self):
         self.requires("zlib/[1.3.1]")
         self.requires("openblas/[>=0.3.30 <4]")

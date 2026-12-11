@@ -11,9 +11,6 @@ set(CMAKE_AUTORCC ON)
 
 find_package(Qt6 REQUIRED COMPONENTS Widgets Charts)
 
-if (APPLE)
-file(COPY ${CMAKE_BINARY_DIR}/lib/ DESTINATION "${CMAKE_BINARY_DIR}/${PROJECT_NAME}.app/Contents/Frameworks")
-endif()
 
 include_directories(
     ../../core/kipl/kipl/include
@@ -167,6 +164,16 @@ set_target_properties(${TARGET_NAME} PROPERTIES
 
 if(QT_VERSION_MAJOR EQUAL 6)
     qt_finalize_executable(${TARGET_NAME})
+endif()
+
+# Copy the project libraries into the app bundle after linking. This can't be
+# done with file(COPY) at configure time since lib/ only exists after the build.
+if (APPLE)
+    add_custom_command(TARGET ${TARGET_NAME} POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_directory_if_different
+                ${CMAKE_LIBRARY_OUTPUT_DIRECTORY}
+                $<TARGET_BUNDLE_CONTENT_DIR:${TARGET_NAME}>/Frameworks
+    )
 endif()
 
 install(TARGETS ${TARGET_NAME} DESTINATION ${CMAKE_INSTALL_PREFIX}/applications
