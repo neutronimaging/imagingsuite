@@ -8,3 +8,6 @@ compiler.version=195
 compiler.runtime=dynamic
 [options]
 
+[tool_requires]
+# CMake < 4.2 has no "Visual Studio 18 2026" generator; packages built from source need a newer CMake.
+!cmake/*: cmake/[>=4.2 <5]
