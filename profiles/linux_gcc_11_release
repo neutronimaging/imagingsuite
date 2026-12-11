@@ -7,3 +7,7 @@ compiler.version=11
 compiler.cppstd=20
 compiler.libcxx=libstdc++11
 [options]
+# Build OpenBLAS kernels for all x86_64 CPUs with runtime selection instead of only the
+# build host (host detection fails with gcc 11 on AVX-512 runners, and host-tuned
+# binaries in wheels/installers may crash on older CPUs).
+openblas/*:dynamic_arch=True

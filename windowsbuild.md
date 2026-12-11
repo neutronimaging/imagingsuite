@@ -1,5 +1,7 @@
 # Windows build recipe
 
+Use `profiles\windows_msvc_17_release` with Visual Studio 2022 and `profiles\windows_msvc_18_release` with Visual Studio 2026 (used by CI on `windows-2025`).
+
 ```bash
 pip install --upgrade conan
 conan build . --profile:all profiles\windows_msvc_17_release 
