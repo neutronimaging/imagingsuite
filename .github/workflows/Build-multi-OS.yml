@@ -26,16 +26,16 @@ jobs:
       fail-fast: false
 
       # Build on the following 3 configurations: 
-      # 1. <Windows, Release, 2022 MSVC compiler toolchain>
+      # 1. <Windows, Release, 2026 MSVC compiler toolchain>
       # 2. <Ubuntu latest, i.e. version 22.04, Release, GCC 11 compiler toolchain>
       # 3. <MacOS 15 with arm64 arch, Release, Clang 15 compiler toolchain>
       # To add more build types (Release, Debug, RelWithDebInfo, etc.) customize the list.
       matrix:
         include:
-          - os: windows-2022
+          - os: windows-2025
             c_compiler: cl
             cpp_compiler: cl
-            cl: 17
+            cl: 18
             build_type: Release
             build_root: build-imagingsuite
           - os: ubuntu-22.04
@@ -119,7 +119,7 @@ jobs:
       shell: bash
       run: |
         if [ "${RUNNER_OS}" == "Windows" ]; then
-          conan build . --profile:all profiles/windows_msvc_17_release --build=missing
+          conan build . --profile:all profiles/windows_msvc_18_release --build=missing
         elif [ "${RUNNER_OS}" == "Linux" ]; then
           conan build . --profile:all profiles/linux_gcc_11_release --build=missing
         elif [ "${RUNNER_OS}" == "macOS" -a "${RUNNER_ARCH}" == "X64" ]; then
