@@ -21,7 +21,7 @@ include_directories(
     ../../GUI/qt/QtAddons
     ../../GUI/qt/QtImaging
     ../../GUI/qt/QtModuleConfigure
-    ../../core/modules/ReaderGUI
+    ../../GUI/qt/ReaderGUI
     ../../frameworks/tomography/Framework/ReconFramework/include/
     ../../core/algorithms/ImagingAlgorithms/include
     Qt6Widgets_INCLUDE_DIRS/QtCharts
