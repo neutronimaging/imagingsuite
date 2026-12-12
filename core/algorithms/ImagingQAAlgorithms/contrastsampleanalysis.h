@@ -4,6 +4,7 @@
 
 #include "imagingqaalgorithms_global.h"
 
+#include <list>
 #include <vector>
 #include <logging/logger.h>
 #include <base/timage.h>
