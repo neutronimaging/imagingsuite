@@ -95,14 +95,18 @@ jobs:
       id: conan
       uses: turtlebrowser/get-conan@main
 
-    - name: Using the builtin GitHub Cache Action for .conan
+    # The key changes with the runner image and with the Conan inputs (conanfile, profiles), so a
+    # toolchain or dependency change starts a new cache instead of restoring a stale one forever
+    # (an exact key hit is never re-saved). restore-keys still seeds a new key with the previous
+    # cache of the same runner, so only changed packages are rebuilt.
+    - name: Restore Conan cache
       id: github-cache-conan
-      uses: actions/cache@v5
-      env:
-        cache-name: cache-conan-modules
+      uses: actions/cache/restore@v5
       with:
         path: ${{ env.CONAN_HOME }}
-        key: ${{ runner.os }}-${{ runner.arch }}
+        key: conan-${{ matrix.os }}-${{ runner.arch }}-${{ hashFiles('imagingsuite/conanfile.py', 'imagingsuite/profiles/**') }}
+        restore-keys: |
+          conan-${{ matrix.os }}-${{ runner.arch }}-
 
     - name: Set QTPATH environment variable
       shell: bash
@@ -114,20 +118,48 @@ jobs:
       if: ${{ ( runner.os == 'macOS' ) &&  (runner.arch == 'ARM64') }}
       run: brew install sse2neon
 
-    - name: Build with Conan
-      working-directory: imagingsuite
+    - name: Select Conan profile
       shell: bash
       run: |
         if [ "${RUNNER_OS}" == "Windows" ]; then
-          conan build . --profile:all profiles/windows_msvc_18_release --build=missing
+          echo "CONAN_PROFILE=profiles/windows_msvc_18_release" >> "$GITHUB_ENV"
         elif [ "${RUNNER_OS}" == "Linux" ]; then
-          conan build . --profile:all profiles/linux_gcc_11_release --build=missing
+          echo "CONAN_PROFILE=profiles/linux_gcc_11_release" >> "$GITHUB_ENV"
         elif [ "${RUNNER_OS}" == "macOS" -a "${RUNNER_ARCH}" == "X64" ]; then
-          conan build . --profile:all profiles/macos_x64_clang_14_release --build=missing
+          echo "CONAN_PROFILE=profiles/macos_x64_clang_14_release" >> "$GITHUB_ENV"
         elif [ "${RUNNER_OS}" == "macOS" -a "${RUNNER_ARCH}" == "ARM64" ]; then
-          conan build . --profile:all profiles/macos_arm_clang_15_release --build=missing
+          echo "CONAN_PROFILE=profiles/macos_arm_clang_15_release" >> "$GITHUB_ENV"
         fi
-  
+
+    # Dependencies are installed (and built from source where conancenter has no binary) in a
+    # step of their own, so the cache can be saved as soon as they are complete.
+    - name: Install Conan dependencies
+      id: conan-deps
+      working-directory: imagingsuite
+      shell: bash
+      run: conan install . --profile:all "${CONAN_PROFILE}" --build=missing
+
+    # Saved only when all dependencies were installed (a partial cache saved under the final key
+    # would never be updated), and before the project build so that a failing project build or
+    # test does not discard packages built from source. Package build/source folders are removed
+    # first to keep the cache small.
+    - name: Clean Conan package build folders
+      if: ${{ steps.conan-deps.outcome == 'success' && steps.github-cache-conan.outputs.cache-hit != 'true' }}
+      shell: bash
+      run: conan cache clean "*"
+
+    - name: Save Conan cache
+      if: ${{ steps.conan-deps.outcome == 'success' && steps.github-cache-conan.outputs.cache-hit != 'true' }}
+      uses: actions/cache/save@v5
+      with:
+        path: ${{ env.CONAN_HOME }}
+        key: ${{ steps.github-cache-conan.outputs.cache-primary-key }}
+
+    - name: Build with Conan
+      working-directory: imagingsuite
+      shell: bash
+      run: conan build . --profile:all "${CONAN_PROFILE}" --build=missing
+
     - name: Qt Deploy
       working-directory: build-imagingsuite
       shell: bash
