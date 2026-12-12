@@ -18,7 +18,6 @@ find_package(Qt6 REQUIRED COMPONENTS Widgets Charts )
 message("Using Qt${QT_VERSION_MAJOR}")
 
 include_directories(
-    ../QtAddons
     ../../../core/kipl/kipl/include
     ../../../core/modules/ModuleConfig/include
     ../../../core/modules/ReaderConfig

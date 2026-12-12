@@ -69,5 +69,5 @@ INCLUDEPATH += $$PWD/../../../core/algorithms/ImagingAlgorithms/include
 INCLUDEPATH += $$PWD/../../../core/modules/ReaderConfig
 DEPENDPATH += $$PWD/../../../core/modules/ReaderConfig
 
-INCLUDEPATH += $$PWD/../../../core/modules/ReaderGUI
-DEPENDPATH += $$PWD/../../../core/modules/ReaderGUI
+INCLUDEPATH += $$PWD/../ReaderGUI
+DEPENDPATH += $$PWD/../ReaderGUI

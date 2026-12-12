@@ -226,7 +226,7 @@ if(BUILD_GUI)
 
   add_subdirectory(GUI/qt/QtAddons)
   add_subdirectory(GUI/qt/QtImaging)
-  add_subdirectory(core/modules/ReaderGUI)
+  add_subdirectory(GUI/qt/ReaderGUI)
   add_subdirectory(GUI/qt/QtModuleConfigure)
   #add_subdirectory(GUI/qt/WidgetTests)
 endif()
