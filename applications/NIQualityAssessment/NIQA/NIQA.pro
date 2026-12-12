@@ -110,8 +110,8 @@ DEPENDPATH += $$PWD/../../../core/modules/ModuleConfig/include
 INCLUDEPATH += $$PWD/../../../core/modules/ReaderConfig/
 DEPENDPATH += $$PWD/../../../core/modules/ReaderConfig/
 
-INCLUDEPATH += $$PWD/../../../core/modules/ReaderGUI/
-DEPENDPATH += $$PWD/../../../core/modules/ReaderGUI/
+INCLUDEPATH += $$PWD/../../../GUI/qt/ReaderGUI/
+DEPENDPATH += $$PWD/../../../GUI/qt/ReaderGUI/
 
 INCLUDEPATH += $$PWD/../../../core/algorithms/ImagingAlgorithms/include
 DEPENDPATH += $$PWD/../../../core/algorithms/ImagingAlgorithms/src

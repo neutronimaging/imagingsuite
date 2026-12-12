@@ -1336,7 +1336,7 @@
   <customwidget>
    <class>ReaderForm</class>
    <extends>QWidget</extends>
-   <header location="global">../../../core/modules/ReaderGUI/readerform.h</header>
+   <header location="global">../../../GUI/qt/ReaderGUI/readerform.h</header>
    <container>1</container>
   </customwidget>
   <customwidget>
