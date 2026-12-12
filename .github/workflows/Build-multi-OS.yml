@@ -104,9 +104,15 @@ jobs:
       uses: actions/cache/restore@v5
       with:
         path: ${{ env.CONAN_HOME }}
-        key: conan-${{ matrix.os }}-${{ runner.arch }}-${{ hashFiles('imagingsuite/conanfile.py', 'imagingsuite/profiles/**') }}
+        key: conan-${{ matrix.os }}-${{ runner.arch }}-${{ hashFiles('imagingsuite/conanfile.py', 'imagingsuite/profiles/**', 'imagingsuite/conan-config/**') }}
         restore-keys: |
           conan-${{ matrix.os }}-${{ runner.arch }}-
+
+      # After the cache restore, which would otherwise bring back an older plugin. The compatibility
+      # plugin lets MSVC 195 (VS 2026) use ConanCenter's MSVC 194 binaries (see the file's header).
+    - name: Install Conan configuration
+      shell: bash
+      run: conan config install imagingsuite/conan-config
 
     - name: Set QTPATH environment variable
       shell: bash
