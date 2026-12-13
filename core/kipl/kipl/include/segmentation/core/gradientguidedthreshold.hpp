@@ -3,6 +3,8 @@
 #ifndef GRADIENTGUIDEDTHRESHOLD_HPP
 #define GRADIENTGUIDEDTHRESHOLD_HPP
 
+#include <algorithm>
+
 #include "../thresholds.h"
 #include "../../filters/filter.h"
 #include "../../morphology/pixeliterator.h"
@@ -24,15 +26,13 @@ gradientGuidedThreshold<T0,T1,N>::~gradientGuidedThreshold()
 template <typename T0, typename T1,size_t N>
 void gradientGuidedThreshold<T0,T1,N>::setDataThreshold(T0 val)
 {
-    m_threshold.insert(val);
+    m_threshold.assign(1,val);
 }
 
 template <typename T0, typename T1,size_t N>
 void gradientGuidedThreshold<T0,T1,N>::setDataThreshold(const std::set<T0> & val)
 {
-    m_threshold.clear();
-    m_threshold(val.begin(),val.end());
-    std::sort(m_threshold.begin(),m_threshold.end());
+    m_threshold.assign(val.begin(),val.end()); // a std::set is already sorted
 }
 
 template <typename T0, typename T1,size_t N>
@@ -45,10 +45,7 @@ void gradientGuidedThreshold<T0,T1,N>::setDataThreshold(const std::vector<T0> &v
 template <typename T0, typename T1,size_t N>
 void gradientGuidedThreshold<T0,T1,N>::setDataThreshold(T0 *val, size_t Nelements)
 {
-    m_threshold.clear();
-
-    for (size_t i=0; i<N; ++i)
-        m_threshold.push_back(val[i]);
+    m_threshold.assign(val,val+Nelements);
 
     std::sort(m_threshold.begin(),m_threshold.end());
 }
