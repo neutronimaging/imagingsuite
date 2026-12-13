@@ -100,7 +100,7 @@ int gradientGuidedThreshold<T0,T1,N>::operator()(kipl::base::TImage<T0,N> & img,
 
     std::set<ptrdiff_t> edgelist0,edgelist1;
 
-    kipl::base::PixelIterator pit(img.dims(), kipl::base::conn8);
+    kipl::base::PixelIterator pit(img.dims(), kipl::base::eConnectivity::conn8);
 
     T1 edgeLabel = m_threshold.size()+1;
 
