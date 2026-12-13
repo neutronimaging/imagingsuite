@@ -46,8 +46,43 @@ jobs:
       if: runner.os == 'macOS' && runner.arch == 'ARM64'
       run: brew install sse2neon
 
+      # macOS only: cibuildwheel runs on the runner itself, so its Conan home (~/.conan2) can be cached
+      # directly. Linux builds inside the manylinux container (would need a mounted Conan home); Windows
+      # downloads its dependencies (conan-config compatibility plugin), so a cache would not help there.
+    - name: Restore Conan cache (macOS)
+      id: conan-cache
+      if: runner.os == 'macOS'
+      uses: actions/cache/restore@v5
+      with:
+        path: ~/.conan2
+        key: conan-wheels-${{ matrix.os }}-${{ runner.arch }}-${{ hashFiles('conanfile.py', 'profiles/**', 'conan-config/**') }}
+        restore-keys: |
+          conan-wheels-${{ matrix.os }}-${{ runner.arch }}-
+
+      # Pull requests build one Python version (3.12) to save time; master and manual runs build all
+      # versions from pyproject.toml ([tool.cibuildwheel] build).
     - name: Build wheels with cibuildwheel
-      run: python -m cibuildwheel --output-dir wheelhouse .
+      id: cibuildwheel
+      shell: bash
+      run: |
+        if [ "${{ github.event_name }}" = "pull_request" ]; then
+          export CIBW_BUILD="cp312-*"
+          echo "Pull request: building Python 3.12 wheels only (CIBW_BUILD=$CIBW_BUILD)"
+        fi
+        python -m cibuildwheel --output-dir wheelhouse .
+
+    - name: Clean Conan package build folders (macOS)
+      if: runner.os == 'macOS' && steps.cibuildwheel.outcome == 'success' && steps.conan-cache.outputs.cache-hit != 'true'
+      run: |
+        python -m pip install -q conan
+        conan cache clean "*"
+
+    - name: Save Conan cache (macOS)
+      if: runner.os == 'macOS' && steps.cibuildwheel.outcome == 'success' && steps.conan-cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v5
+      with:
+        path: ~/.conan2
+        key: ${{ steps.conan-cache.outputs.cache-primary-key }}
 
     - name: Upload wheels
       uses: actions/upload-artifact@v4
