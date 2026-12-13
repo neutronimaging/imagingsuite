@@ -5,6 +5,8 @@ Core components that are common among the applications in the imaging suite.
 The core libraries are developed in [NICoreLib](https://github.com/neutronimaging/NICoreLib). `core/` is a frozen
 copy that imagingsuite builds until it links NICoreLib's Conan package instead (roadmap #P1); then `core/` is removed.
 
+`core/` currently matches NICoreLib **4.6.1** (tag `v4.6.1`, commit `d1834c4` in `core/NICORELIB_REF`).
+
 - Fix or change library code in NICoreLib first.
 - After the NICoreLib pull request is merged, port it here: copy the changed files from NICoreLib and set
   `core/NICORELIB_REF` to the NICoreLib commit they come from.
