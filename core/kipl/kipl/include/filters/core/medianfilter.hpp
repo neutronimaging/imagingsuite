@@ -84,7 +84,7 @@ int TMedianFilter<T,nDims>::ExtractNeighborhood(kipl::base::TImage<T,nDims> &src
 		startX=-pos[0];
 		break;
 	case 2: // right
-		endX=this->nKernelDims[0]-nHalfKernel[0]-(src.Size(0)-pos[0]);
+		endX=static_cast<int>(src.Size(0)-pos[0]);
 		break;
 	case 3: // invalid
 		throw kipl::base::KiplException("Invalid edge code (3) in median filter",__FILE__,__LINE__);
@@ -97,22 +97,22 @@ int TMedianFilter<T,nDims>::ExtractNeighborhood(kipl::base::TImage<T,nDims> &src
 		startY=-pos[1];
 		break;
 	case 6: // top + right
-		endX=this->nKernelDims[0]-nHalfKernel[0]-(src.Size(0)-pos[0]);
+		endX=static_cast<int>(src.Size(0)-pos[0]);
 		startY=-pos[1];
 		break;
 	case 7: // invalid
 		throw kipl::base::KiplException("Invalid edge code (7) in median filter",__FILE__,__LINE__);
 		break;
 	case 8: // bottom
-		endY=this->nKernelDims[1]-nHalfKernel[1]-(src.Size(1)-pos[1]);
+		endY=static_cast<int>(src.Size(1)-pos[1]);
 		break;
 	case 9: // bottom + left
 		startX=-pos[0];
-		endY=this->nKernelDims[1]-nHalfKernel[1]-(src.Size(1)-pos[1]);
+		endY=static_cast<int>(src.Size(1)-pos[1]);
 		break;
 	case 10: // bottom + right
-		endY=this->nKernelDims[1]-nHalfKernel[1]-(src.Size(1)-pos[1]);
-		endX=this->nKernelDims[0]-nHalfKernel[0]-(src.Size(0)-pos[0]-1);;
+		endY=static_cast<int>(src.Size(1)-pos[1]);
+		endX=static_cast<int>(src.Size(0)-pos[0]);
 		break;
 	}
 
