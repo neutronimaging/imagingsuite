@@ -3,6 +3,9 @@
 #ifndef GRADIENTGUIDEDTHRESHOLD_H
 #define GRADIENTGUIDEDTHRESHOLD_H
 
+#include <map>
+#include <set>
+#include <string>
 #include <vector>
 
 #include "../base/timage.h"
