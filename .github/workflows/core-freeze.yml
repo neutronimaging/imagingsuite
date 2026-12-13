@@ -1,0 +1,47 @@
+# core/ is frozen (roadmap #P1): it must match NICoreLib at the commit in core/NICORELIB_REF.
+name: core freeze
+
+on:
+  pull_request:
+    branches:
+      - master
+    paths:
+      - 'core/**'
+      - '.github/workflows/core-freeze.yml'
+  push:
+    branches:
+      - master
+    paths:
+      - 'core/**'
+      - '.github/workflows/core-freeze.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  core-matches-nicorelib:
+    runs-on: ubuntu-24.04
+    steps:
+    - name: Checkout imagingsuite
+      uses: actions/checkout@v6
+
+    - name: Read the pinned NICoreLib commit
+      id: ref
+      run: echo "sha=$(tr -d '[:space:]' < core/NICORELIB_REF)" >> "$GITHUB_OUTPUT"
+
+    - name: Checkout NICoreLib at the pinned commit
+      uses: actions/checkout@v6
+      with:
+        repository: neutronimaging/NICoreLib
+        ref: ${{ steps.ref.outputs.sha }}
+        path: _nicorelib
+
+    - name: Compare core/ with NICoreLib
+      run: bash core/check_freeze.sh core _nicorelib
+
+    - name: Note if NICoreLib master is newer
+      run: |
+        master=$(git ls-remote https://github.com/neutronimaging/NICoreLib refs/heads/master | cut -f1)
+        if [ "$master" != "${{ steps.ref.outputs.sha }}" ]; then
+          echo "::notice::NICoreLib master ($master) is newer than core/NICORELIB_REF (${{ steps.ref.outputs.sha }}); library changes may be waiting to be ported."
+        fi
