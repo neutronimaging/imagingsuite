@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# Installer smoke test (roadmap #P0): install MuhRec without a GUI from the installer CI just built, then run the
+# MuhRec reconstruction baseline (run_muhrec_baseline.sh) with the installed program. This checks that the installer
+# runs, that the installed application starts, loads a configuration and its module libraries, and reconstructs.
+#
+# Usage: smoke_test_installer.sh <installer> <install folder> <TestData folder> <work folder>
+#   <installer>: the binarycreator output (Windows .exe, macOS .app bundle, Linux executable)
+# Needs Python with numpy and tifffile (PYTHON, default python3); Linux needs QT_QPA_PLATFORM=offscreen.
+set -u
+
+installer=${1:?installer}
+target=${2:?install folder}
+testdata=${3:?TestData folder}
+work=${4:?work folder}
+
+here=$(cd "$(dirname "$0")" && pwd)
+native() { if command -v cygpath > /dev/null 2>&1; then cygpath -w "$1"; else echo "$1"; fi; }
+
+# The program inside a macOS .app bundle
+if [ -d "$installer" ] && [ -d "$installer/Contents/MacOS" ]; then
+    installer=$(ls "$installer"/Contents/MacOS/* | head -n 1)
+fi
+chmod +x "$installer" 2> /dev/null || true
+
+rm -rf "$target"
+mkdir -p "$work"
+log="$work/installer.log"
+
+echo "Installing: $installer -> $target"
+"$installer" --root "$(native "$target")" --accept-licenses --default-answer --confirm-command install > "$log" 2>&1
+status=$?
+echo "Installer exit code: $status (log: $log)"
+if [ $status -ne 0 ]; then
+    tail -n 40 "$log"
+    exit 1
+fi
+
+case "$(uname -s)" in
+    MINGW*|MSYS*|CYGWIN*) program="$target/MuhRecCLI.exe" ;;
+    Darwin)               program="$target/MuhRec.app/Contents/MacOS/MuhRec" ;;
+    *)                    program="$target/bin/MuhRec" ;;
+esac
+if [ ! -x "$program" ]; then
+    echo "FAIL: the installation has no $program; installed files:"
+    find "$target" -maxdepth 3 | head -n 60
+    exit 1
+fi
+
+bash "$here/run_muhrec_baseline.sh" "$program" "$testdata" "$work"

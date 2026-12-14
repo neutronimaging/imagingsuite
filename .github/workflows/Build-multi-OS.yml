@@ -260,6 +260,28 @@ jobs:
         name: MuhRec-installer-${{runner.os}}-${{runner.arch}}
         path: imagingsuite/QtInstaller/*MuhRec_Installer*
 
+    # Installer smoke test (roadmap #P0): install without a GUI, then run the MuhRec baseline with the installed
+    # program (testing/baselines/README.md). Uses the Python environment of the baseline step.
+    - name: Installer smoke test
+      id: smoke
+      shell: bash
+      env:
+        QT_QPA_PLATFORM: offscreen
+      run: |
+        case "${RUNNER_OS}" in
+          Windows) inst=imagingsuite/QtInstaller/${RUNNER_OS}-${RUNNER_ARCH}_MuhRec_Installer.exe; venvpy="$RUNNER_TEMP/baseline-venv/Scripts/python.exe" ;;
+          macOS)   inst=imagingsuite/QtInstaller/${RUNNER_OS}-${RUNNER_ARCH}_MuhRec_Installer.app; venvpy="$RUNNER_TEMP/baseline-venv/bin/python" ;;
+          Linux)   inst=imagingsuite/QtInstaller/${RUNNER_OS}-${RUNNER_ARCH}_MuhRec_Installer; venvpy="$RUNNER_TEMP/baseline-venv/bin/python" ;;
+        esac
+        PYTHON="$venvpy" bash imagingsuite/testing/baselines/smoke_test_installer.sh "$inst" "$RUNNER_TEMP/muhrec-installed" TestData "$RUNNER_TEMP/smoke"
+
+    - name: Archive installer smoke test output
+      if: always() && steps.smoke.outcome == 'failure'
+      uses: actions/upload-artifact@master
+      with:
+        name: ${{runner.os}}-${{runner.arch}}-installer-smoke-test
+        path: ${{ runner.temp }}/smoke
+
     - name: Save build artifact Windows
       if: ${{ runner.os == 'Windows' }}
       uses: actions/upload-artifact@master
