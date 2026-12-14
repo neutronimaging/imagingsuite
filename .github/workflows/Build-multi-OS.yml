@@ -202,6 +202,31 @@ jobs:
         name: ${{runner.os}}-${{runner.arch}}-test-results
         path: ${{ matrix.build_root }}/Testing
 
+    # Regression baseline (roadmap #P0): a MuhRec reconstruction of TestData compared with a reference volume
+    # (testing/baselines/README.md). MuhRec in CLI mode on macOS and Linux, MuhRecCLI.exe on Windows.
+    - name: MuhRec regression baseline
+      id: baseline
+      shell: bash
+      env:
+        QT_QPA_PLATFORM: offscreen
+      run: |
+        case "${RUNNER_OS}" in
+          Windows) exe=build-imagingsuite/bin/Release/MuhRecCLI.exe; py=python ;;
+          Linux)   exe=build-imagingsuite/Release/bin/MuhRec; py=python3 ;;
+          macOS)   exe=build-imagingsuite/Release/MuhRec.app/Contents/MacOS/MuhRec; py=python3 ;;
+        esac
+        "$py" -m venv "$RUNNER_TEMP/baseline-venv"
+        if [ "${RUNNER_OS}" == "Windows" ]; then venvpy="$RUNNER_TEMP/baseline-venv/Scripts/python.exe"; else venvpy="$RUNNER_TEMP/baseline-venv/bin/python"; fi
+        "$venvpy" -m pip install --quiet numpy tifffile
+        PYTHON="$venvpy" bash imagingsuite/testing/baselines/run_muhrec_baseline.sh "$exe" TestData "$RUNNER_TEMP/baseline"
+
+    - name: Archive regression baseline output
+      if: always() && steps.baseline.outcome == 'failure'
+      uses: actions/upload-artifact@master
+      with:
+        name: ${{runner.os}}-${{runner.arch}}-baseline
+        path: ${{ runner.temp }}/baseline
+
     - name: Prepare creation of installer
       working-directory: imagingsuite/QtInstaller
       shell: bash
