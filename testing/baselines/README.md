@@ -51,3 +51,7 @@ Without a GUI the installer uses the default choices of its shortcut pages (`QtI
 on Windows a desktop and a Start-menu shortcut, on Linux desktop entries and links in `~/.local/bin`, no links in
 `/usr/local/bin`. Before this was handled, a headless install stopped with `Unknown method return type: QWidget*`
 (Linux and Windows, first CI run of pull request #869).
+In the second run the files unpacked but the shortcut step failed: on Linux `~/.local/share/applications` did not
+exist (`CreateDesktopEntry` does not create it), on Windows the Start-menu path was doubled
+(`@UserStartMenuProgramsPath@/@StartMenuDir@`, where `@StartMenuDir@` is already the full path). The script now creates
+the missing folders and uses `@StartMenuDir@/MuhRec.lnk`.

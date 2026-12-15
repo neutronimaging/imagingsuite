@@ -84,6 +84,14 @@ Component.prototype.dynamicCustromIntroductionPageEntered = function ()
     }
 }
 
+// Adds a Mkdir operation (undone on uninstall) for a folder that does not exist yet.
+function addMkdirIfMissing(path)
+{
+    if (!installer.fileExists(path)) {
+        component.addOperation("Mkdir", path);
+    }
+}
+
 Component.prototype.createOperations = function()
 {
     try {
@@ -106,7 +114,7 @@ Component.prototype.createOperations = function()
             component.addElevatedOperation("CreateShortcut", "@TargetDir@/MuhRec.exe", "@DesktopDir@/MuhRec.lnk");
         }
         if (startMenuShortcut) {
-            component.addElevatedOperation("CreateShortcut", "@TargetDir@/MuhRec.exe", "@UserStartMenuProgramsPath@/@StartMenuDir@/MuhRec.lnk",
+            component.addElevatedOperation("CreateShortcut", "@TargetDir@/MuhRec.exe", "@StartMenuDir@/MuhRec.lnk",
                 "workingDirectory=@TargetDir@");
         }   
     } else if (systemInfo.kernelType === "linux") {
@@ -115,6 +123,8 @@ Component.prototype.createOperations = function()
         var userLink     = headless ? true  : (shortcutpage && shortcutpage.createUserLink.checked);
         var systemLink   = headless ? false : (shortcutpage && shortcutpage.createSystemLink.checked);
         if (desktopEntry) {
+            // CreateDesktopEntry does not create missing folders (fails on a fresh account).
+            addMkdirIfMissing(installer.value("HomeDir") + "/.local/share/applications");
             component.addOperation("CreateDesktopEntry", "@HomeDir@/.local/share/applications/MuhRec.desktop", 
                 "Type=Application\n"+
                  "Name=MuhRec\n"+
@@ -135,6 +145,7 @@ Component.prototype.createOperations = function()
         }
         if (userLink) {
             console.log("Creating Symlinks in @HomeDir@/.local/bin");
+            addMkdirIfMissing(installer.value("HomeDir") + "/.local/bin");
             component.addOperation("CreateLink", "@HomeDir@/.local/bin/muhrec", "@TargetDir@/bin/MuhRec");
             component.addOperation("CreateLink", "@HomeDir@/.local/bin/imageviewer", "@TargetDir@/bin/ImageViewer");
         }

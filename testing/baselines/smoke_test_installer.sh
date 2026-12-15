@@ -31,6 +31,9 @@ echo "Installing: $installer -> $target"
 status=$?
 echo "Installer exit code: $status (log: $log)"
 if [ $status -ne 0 ]; then
+    echo "--- error lines ---"
+    grep -inE "error|failed|cannot" "$log" | head -n 20
+    echo "--- last lines ---"
     tail -n 40 "$log"
     exit 1
 fi
