@@ -234,6 +234,28 @@ jobs:
         name: ${{runner.os}}-${{runner.arch}}-baseline
         path: ${{ runner.temp }}/baseline
 
+    # Configuration files saved by MuhRec 4.2 and later must keep loading (roadmap #P0; testing/baselines/README.md).
+    - name: Saved MuhRec configurations
+      id: savedconfigs
+      if: always() && steps.baseline.outcome != 'skipped'
+      shell: bash
+      env:
+        QT_QPA_PLATFORM: offscreen
+      run: |
+        case "${RUNNER_OS}" in
+          Windows) exe=build-imagingsuite/bin/Release/MuhRecCLI.exe; venvpy="$RUNNER_TEMP/baseline-venv/Scripts/python.exe" ;;
+          Linux)   exe=build-imagingsuite/Release/bin/MuhRec; venvpy="$RUNNER_TEMP/baseline-venv/bin/python" ;;
+          macOS)   exe=build-imagingsuite/Release/MuhRec.app/Contents/MacOS/MuhRec; venvpy="$RUNNER_TEMP/baseline-venv/bin/python" ;;
+        esac
+        PYTHON="$venvpy" bash imagingsuite/testing/baselines/run_saved_configs.sh "$exe" TestData "$RUNNER_TEMP/savedconfigs"
+
+    - name: Archive saved-configuration output
+      if: always() && steps.savedconfigs.outcome == 'failure'
+      uses: actions/upload-artifact@master
+      with:
+        name: ${{runner.os}}-${{runner.arch}}-savedconfigs
+        path: ${{ runner.temp }}/savedconfigs
+
     - name: Prepare creation of installer
       working-directory: imagingsuite/QtInstaller
       shell: bash

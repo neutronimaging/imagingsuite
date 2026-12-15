@@ -41,6 +41,41 @@ bash testing/baselines/run_muhrec_baseline.sh \
 To renew the reference after an intended change, reconstruct with the same command, crop the slices to `[200:640,
 200:640]`, save them as one multi-page float32 TIFF and replace the file in TestData (with a note in its README).
 
+## Saved MuhRec configurations
+
+Configuration files saved by earlier MuhRec versions must keep loading, with their module libraries
+(`muhrec/configs/`). The configuration format changed with MuhRec 4.2; earlier files are not supported and not
+tested. The set holds the default configurations MuhRec shipped for Linux, macOS and Windows, one per release in which
+they changed (4.4.1 to 4.5.1 ship the same files):
+
+| file | release | taken from | blob |
+|---|---|---|---|
+| `v4.2_defaults_linux.xml` | v4.2 | `applications/muhrec/Resources/defaults_linux.xml` | `2602d3ef16cb` |
+| `v4.2_defaults_mac.xml` | v4.2 | `applications/muhrec/Resources/defaults_mac.xml` | `1e82410a8bb0` |
+| `v4.2_defaults_windows.xml` | v4.2 | `applications/muhrec/Resources/defaults_windows.xml` | `31649489627f` |
+| `v4.3-pre_defaults_linux.xml` | v4.3-pre | `applications/muhrec/Resources/defaults_linux.xml` | `4d297f6dcd32` |
+| `v4.3-pre_defaults_mac.xml` | v4.3-pre | `applications/muhrec/Resources/defaults_mac.xml` | `551b489358e8` |
+| `v4.3-pre_defaults_windows.xml` | v4.3-pre | `applications/muhrec/Resources/defaults_windows.xml` | `d4e1428da1d6` |
+| `v4.4_defaults_linux.xml` | v4.4 | `applications/muhrec/Resources/defaults_linux.xml` | `e29643842078` |
+| `v4.4_defaults_mac.xml` | v4.4 | `applications/muhrec/Resources/defaults_mac.xml` | `df136eca3050` |
+| `v4.4_defaults_windows.xml` | v4.4 | `applications/muhrec/Resources/defaults_windows.xml` | `01e3340ef6c8` |
+| `v4.4.1_defaults_linux.xml` | v4.4.1 | `applications/muhrec/Resources/defaults_linux.xml` | `ab33ac6a93ed` |
+| `v4.4.1_defaults_mac.xml` | v4.4.1 | `applications/muhrec/Resources/defaults_mac.xml` | `b88ad38792b4` |
+| `v4.4.1_defaults_windows.xml` | v4.4.1 | `applications/muhrec/Resources/defaults_windows.xml` | `2101dac3a454` |
+
+`run_saved_configs.sh` (CI step *Saved MuhRec configurations*, after the MuhRec baseline) loads each file unchanged
+and sets only the data, geometry and output fields on the command line (`group:var=value`), pointing to
+`04_ct5s375_128lines`. Each run reconstructs 4 slices with the file's own processing chain, module libraries and
+parameters; a file passes when MuhRec exits with 0 and every slice is finite and not constant. The results are not
+compared with a reference: the files use different processing chains. Checked locally: an unknown active module or
+a missing module library fails the file; an unknown module that is switched off (`<active>false</active>`) does not,
+because MuhRec does not create inactive modules in CLI mode.
+
+Why 4 slices: the back-projector processes slices in groups of 4 (one SSE register) and leaves the slices beyond the
+last multiple of 4 empty (zeros). This is a known limitation; the fix is postponed. The reference volume of the MuhRec
+baseline above has 7 slices, of which the last 3 are empty, so that baseline checks 4 slices; when the limitation is
+fixed, those slices change and the reference must be renewed.
+
 ## Installer smoke test
 
 `smoke_test_installer.sh` runs after the installers are created (step *Installer smoke test*, after *Upload
