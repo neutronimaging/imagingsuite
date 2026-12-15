@@ -30,6 +30,14 @@ jobs:
         repository: neutronimaging/TestData
         path: TestData
 
+    - name: Switch TestData to the pinned commit (testing/TESTDATA_REF)
+      shell: bash
+      run: |
+        sha=$(tr -d '[:space:]' < testing/TESTDATA_REF)
+        git -C TestData fetch --quiet --depth 1 origin "$sha"
+        git -C TestData checkout --quiet --detach FETCH_HEAD
+        echo "TestData at $(git -C TestData rev-parse HEAD)"
+
     - name: Symlink TestData to parent directory
       shell: bash
       run: ln -s "$GITHUB_WORKSPACE/TestData" "$GITHUB_WORKSPACE/../TestData"

@@ -4,6 +4,12 @@ End-to-end checks that compare what the applications produce with saved referenc
 the CI workflow *Build MuhRec on multiple platforms* after the unit tests; the reference data are in
 [TestData](https://github.com/neutronimaging/TestData) under `baselines/`.
 
+CI checks out TestData at the commit in `testing/TESTDATA_REF` (both workflows, *Build MuhRec on multiple platforms*
+and *Build pymuhrec wheels*), so a change in TestData reaches CI only through a pull request here. To move the pin:
+merge the change in TestData, put the new commit of TestData's `master` into `testing/TESTDATA_REF` and open a pull
+request; its CI runs the unit tests and baselines against the new data. Locally, check out the same commit in
+`../TestData` (`git -C ../TestData checkout $(cat testing/TESTDATA_REF)`).
+
 KipTool and nGITool have no baselines: both are outdated and not tested.
 
 ## MuhRec reconstruction
