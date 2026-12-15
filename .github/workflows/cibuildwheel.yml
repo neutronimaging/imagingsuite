@@ -24,10 +24,16 @@ jobs:
       with:
         fetch-depth: 0
 
-    - name: Checkout TestData
+    - name: Read the TestData pin
+      id: testdata
+      shell: bash
+      run: echo "sha=$(tr -d '[:space:]' < testing/TESTDATA_REF)" >> "$GITHUB_OUTPUT"
+
+    - name: Checkout TestData at the pinned commit (testing/TESTDATA_REF)
       uses: actions/checkout@v4
       with:
         repository: neutronimaging/TestData
+        ref: ${{ steps.testdata.outputs.sha }}
         path: TestData
 
     - name: Symlink TestData to parent directory
