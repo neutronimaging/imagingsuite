@@ -34,3 +34,24 @@ bash testing/baselines/run_muhrec_baseline.sh \
 
 To renew the reference after an intended change, reconstruct with the same command, crop the slices to `[200:640,
 200:640]`, save them as one multi-page float32 TIFF and replace the file in TestData (with a note in its README).
+
+## Installer smoke test
+
+`smoke_test_installer.sh` runs after the installers are created (step *Installer smoke test*, after *Upload
+installers*, so a failing installer is still uploaded). It installs MuhRec without a GUI
+(`<installer> --root <folder> --accept-licenses --default-answer --confirm-command install`) and runs the MuhRec
+baseline above with the installed program: `MuhRecCLI.exe` on Windows, `MuhRec.app/Contents/MacOS/MuhRec` on macOS,
+`bin/MuhRec` on Linux. It checks that the installer runs and that the installed application starts, loads the
+configuration and its module libraries and reconstructs the same volume.
+
+The macOS ARM64 installer program is x86_64 (seen in the installer of master run 49373966650; the cause, probably the
+Qt Installer Framework 4.7 build, is to be confirmed): on Apple Silicon it needs Rosetta.
+
+Without a GUI the installer uses the default choices of its shortcut pages (`QtInstaller/packages/core/meta/installscript.js`):
+on Windows a desktop and a Start-menu shortcut, on Linux desktop entries and links in `~/.local/bin`, no links in
+`/usr/local/bin`. Before this was handled, a headless install stopped with `Unknown method return type: QWidget*`
+(Linux and Windows, first CI run of pull request #869).
+In the second run the files unpacked but the shortcut step failed: on Linux `~/.local/share/applications` did not
+exist (`CreateDesktopEntry` does not create it), on Windows the Start-menu path was doubled
+(`@UserStartMenuProgramsPath@/@StartMenuDir@`, where `@StartMenuDir@` is already the full path). The script now creates
+the missing folders and uses `@StartMenuDir@/MuhRec.lnk`.
