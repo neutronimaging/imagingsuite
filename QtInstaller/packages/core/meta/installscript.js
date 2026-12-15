@@ -93,18 +93,28 @@ Component.prototype.createOperations = function()
         console.log(e);
     }
 	
+    // Without a GUI (installer.isCommandLineInstance(), e.g. --confirm-command install) the
+    // pages added in loaded() do not exist and component.userInterface() aborts the installation
+    // ("Unknown method return type: QWidget*"). Use the pages' default choices instead.
+    var headless = installer.isCommandLineInstance();
+
     if (systemInfo.kernelType === "winnt") {
-        var shortcutpage = component.userInterface("ShortcutWidget");
-        if (shortcutpage && shortcutpage.createDesktopShortcut.checked) {
+        var shortcutpage = headless ? null : component.userInterface("ShortcutWidget");
+        var desktopShortcut   = headless ? true : (shortcutpage && shortcutpage.createDesktopShortcut.checked);
+        var startMenuShortcut = headless ? true : (shortcutpage && shortcutpage.createStartMenuShortcut.checked);
+        if (desktopShortcut) {
             component.addElevatedOperation("CreateShortcut", "@TargetDir@/MuhRec.exe", "@DesktopDir@/MuhRec.lnk");
         }
-        if (shortcutpage && shortcutpage.createStartMenuShortcut.checked) {
+        if (startMenuShortcut) {
             component.addElevatedOperation("CreateShortcut", "@TargetDir@/MuhRec.exe", "@UserStartMenuProgramsPath@/@StartMenuDir@/MuhRec.lnk",
                 "workingDirectory=@TargetDir@");
         }   
     } else if (systemInfo.kernelType === "linux") {
-        var shortcutpage = component.userInterface("SymlinkWidget");
-        if (shortcutpage && shortcutpage.createDesktopShortcut.checked) {
+        var shortcutpage = headless ? null : component.userInterface("SymlinkWidget");
+        var desktopEntry = headless ? true  : (shortcutpage && shortcutpage.createDesktopShortcut.checked);
+        var userLink     = headless ? true  : (shortcutpage && shortcutpage.createUserLink.checked);
+        var systemLink   = headless ? false : (shortcutpage && shortcutpage.createSystemLink.checked);
+        if (desktopEntry) {
             component.addOperation("CreateDesktopEntry", "@HomeDir@/.local/share/applications/MuhRec.desktop", 
                 "Type=Application\n"+
                  "Name=MuhRec\n"+
@@ -123,12 +133,12 @@ Component.prototype.createOperations = function()
                      );
 
         }
-        if (shortcutpage && shortcutpage.createUserLink.checked) {
+        if (userLink) {
             console.log("Creating Symlinks in @HomeDir@/.local/bin");
             component.addOperation("CreateLink", "@HomeDir@/.local/bin/muhrec", "@TargetDir@/bin/MuhRec");
             component.addOperation("CreateLink", "@HomeDir@/.local/bin/imageviewer", "@TargetDir@/bin/ImageViewer");
         }
-        if (shortcutpage && shortcutpage.createSystemLink.checked) {
+        if (systemLink) {
             console.log("Creating Symlinks in @RootDir@usr/local/bin");
             component.addElevatedOperation("CreateLink", "@RootDir@usr/local/bin/muhrec", "@TargetDir@/bin/MuhRec");
             component.addElevatedOperation("CreateLink", "@RootDir@usr/local/bin/imageviewer", "@TargetDir@/bin/ImageViewer");

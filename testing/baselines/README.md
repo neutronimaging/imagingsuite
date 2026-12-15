@@ -46,3 +46,8 @@ configuration and its module libraries and reconstructs the same volume.
 
 The macOS ARM64 installer program is x86_64 (seen in the installer of master run 49373966650; the cause, probably the
 Qt Installer Framework 4.7 build, is to be confirmed): on Apple Silicon it needs Rosetta.
+
+Without a GUI the installer uses the default choices of its shortcut pages (`QtInstaller/packages/core/meta/installscript.js`):
+on Windows a desktop and a Start-menu shortcut, on Linux desktop entries and links in `~/.local/bin`, no links in
+`/usr/local/bin`. Before this was handled, a headless install stopped with `Unknown method return type: QWidget*`
+(Linux and Windows, first CI run of pull request #869).
