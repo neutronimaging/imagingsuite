@@ -11,6 +11,9 @@ cmake_minimum_required(VERSION 3.30)
 project(imagingsuite VERSION 4.3 LANGUAGES CXX)
 
 option(BUILD_GUI "Build Qt GUI applications and unit tests" ON)
+# Roadmap #P1: take kipl, ImagingAlgorithms, AdvancedFilters, ImagingQAAlgorithms, ModuleConfig and ReaderConfig from
+# the NICoreLib Conan package (conanfile.py option nicorelib=True) instead of building the frozen copy in core/.
+option(IMAGINGSUITE_USE_NICORELIB "Use the NICoreLib package instead of building core/" OFF)
 
 set(CMAKE_FIND_DEBUG_MODE OFF)
 # require C++20
@@ -176,54 +179,77 @@ endif()
 # turn on testing
 enable_testing()
 
-# Core libraries
-add_subdirectory(core/kipl/kipl)
+# Core libraries: the NICoreLib package, or the frozen copy in core/ (its unit tests run in NICoreLib's CI)
+set(IMAGINGSUITE_CORE_LIBRARIES kipl ImagingAlgorithms AdvancedFilters ImagingQAAlgorithms ModuleConfig ReaderConfig)
+if(IMAGINGSUITE_USE_NICORELIB)
+  find_package(NICoreLib REQUIRED)
+  message(STATUS "Core libraries from the NICoreLib package (${NICoreLib_DIR})")
+  # The frameworks and applications link the plain names
+  # Their headers are ordinary include directories (-I), as with core/: imported ones would be system directories,
+  # searched after every -I directory, so a local header of the same name would win (SpotClean.h)
+  foreach(lib IN LISTS IMAGINGSUITE_CORE_LIBRARIES)
+    set_target_properties(nicorelib::${lib} PROPERTIES SYSTEM FALSE)
+    add_library(${lib} ALIAS nicorelib::${lib})
+  endforeach()
+else()
+  add_subdirectory(core/kipl/kipl)
 
-# Core library tests (use Qt6::Test)
-if(BUILD_GUI)
-  add_subdirectory(core/kipl/UnitTests/tAlgorithms)
-  add_subdirectory(core/kipl/UnitTests/tDirAnalysis)
-  add_subdirectory(core/kipl/UnitTests/tLogging)
-  add_subdirectory(core/kipl/UnitTests/tSTLVectorOperations)
-  add_subdirectory(core/kipl/UnitTests/tkiplfilters)
-  add_subdirectory(core/kipl/UnitTests/tFillHole)
-  add_subdirectory(core/kipl/UnitTests/tImageOperators)
-  add_subdirectory(core/kipl/UnitTests/tIndex2Coord)
-  add_subdirectory(core/kipl/UnitTests/tKIPL_IO)
-  add_subdirectory(core/kipl/UnitTests/tNoiseImage)
-  add_subdirectory(core/kipl/UnitTests/tedgefunction)
-  add_subdirectory(core/kipl/UnitTests/tkiplbasetest)
-  add_subdirectory(core/kipl/UnitTests/tKIPLTimers)
-  add_subdirectory(core/kipl/UnitTests/tKIPLbaseTImage)
-  add_subdirectory(core/kipl/UnitTests/tThreadPool)
-  add_subdirectory(core/kipl/UnitTests/tKiplMath)
-  add_subdirectory(core/kipl/UnitTests/tKIPLMathFunctions)
-  add_subdirectory(core/kipl/UnitTests/tLinFit)
-  add_subdirectory(core/kipl/UnitTests/tKIPLHistogram)
-  add_subdirectory(core/kipl/UnitTests/tSubImage)
+  # Core library tests (use Qt6::Test)
+  if(BUILD_GUI)
+    add_subdirectory(core/kipl/UnitTests/tAlgorithms)
+    add_subdirectory(core/kipl/UnitTests/tDirAnalysis)
+    add_subdirectory(core/kipl/UnitTests/tLogging)
+    add_subdirectory(core/kipl/UnitTests/tSTLVectorOperations)
+    add_subdirectory(core/kipl/UnitTests/tkiplfilters)
+    add_subdirectory(core/kipl/UnitTests/tFillHole)
+    add_subdirectory(core/kipl/UnitTests/tImageOperators)
+    add_subdirectory(core/kipl/UnitTests/tIndex2Coord)
+    add_subdirectory(core/kipl/UnitTests/tKIPL_IO)
+    add_subdirectory(core/kipl/UnitTests/tNoiseImage)
+    add_subdirectory(core/kipl/UnitTests/tedgefunction)
+    add_subdirectory(core/kipl/UnitTests/tkiplbasetest)
+    add_subdirectory(core/kipl/UnitTests/tKIPLTimers)
+    add_subdirectory(core/kipl/UnitTests/tKIPLbaseTImage)
+    add_subdirectory(core/kipl/UnitTests/tThreadPool)
+    add_subdirectory(core/kipl/UnitTests/tKiplMath)
+    add_subdirectory(core/kipl/UnitTests/tKIPLMathFunctions)
+    add_subdirectory(core/kipl/UnitTests/tLinFit)
+    add_subdirectory(core/kipl/UnitTests/tKIPLHistogram)
+    add_subdirectory(core/kipl/UnitTests/tSubImage)
+  endif()
+
+  add_subdirectory(core/algorithms/ImagingAlgorithms)
+  if(BUILD_GUI)
+    add_subdirectory(core/algorithms/UnitTests/tImagingAlgorithms/)
+    add_subdirectory(core/algorithms/UnitTests/tSpotCleaners/)
+  endif()
+
+  add_subdirectory(core/algorithms/AdvancedFilters)
+  # add_subdirectory(core/algorithms/UnitTests/tKiplAdvFilters) # development stuff
+  # add_subdirectory(core/algorithms/UnitTests/tAdvancedFilters) # development stuff
+
+  add_subdirectory(core/algorithms/ImagingQAAlgorithms)
+  if(BUILD_GUI)
+    add_subdirectory(core/algorithms/UnitTests/tImagingQAAlgorithms)
+  endif()
+
+  add_subdirectory(core/modules/ModuleConfig)
+
+  add_subdirectory(core/modules/ReaderConfig)
+  if(BUILD_GUI)
+    add_subdirectory(core/modules/UnitTests/tReaderConfig)
+  endif()
+
+  # Consumers get the include directories from the targets, as with the package
+  target_include_directories(kipl INTERFACE ${PROJECT_SOURCE_DIR}/core/kipl/kipl/include)
+  target_include_directories(ImagingAlgorithms INTERFACE ${PROJECT_SOURCE_DIR}/core/algorithms/ImagingAlgorithms/include)
+  target_include_directories(AdvancedFilters INTERFACE ${PROJECT_SOURCE_DIR}/core/algorithms/AdvancedFilters)
+  target_include_directories(ImagingQAAlgorithms INTERFACE ${PROJECT_SOURCE_DIR}/core/algorithms/ImagingQAAlgorithms)
+  target_include_directories(ModuleConfig INTERFACE ${PROJECT_SOURCE_DIR}/core/modules/ModuleConfig/include)
+  target_include_directories(ReaderConfig INTERFACE ${PROJECT_SOURCE_DIR}/core/modules/ReaderConfig)
 endif()
 
-add_subdirectory(core/algorithms/ImagingAlgorithms)
 if(BUILD_GUI)
-  add_subdirectory(core/algorithms/UnitTests/tImagingAlgorithms/)
-  add_subdirectory(core/algorithms/UnitTests/tSpotCleaners/)
-endif()
-
-add_subdirectory(core/algorithms/AdvancedFilters)
-# add_subdirectory(core/algorithms/UnitTests/tKiplAdvFilters) # development stuff
-# add_subdirectory(core/algorithms/UnitTests/tAdvancedFilters) # development stuff
-
-add_subdirectory(core/algorithms/ImagingQAAlgorithms)
-if(BUILD_GUI)
-  add_subdirectory(core/algorithms/UnitTests/tImagingQAAlgorithms)
-endif()
-
-add_subdirectory(core/modules/ModuleConfig)
-
-add_subdirectory(core/modules/ReaderConfig)
-if(BUILD_GUI)
-  add_subdirectory(core/modules/UnitTests/tReaderConfig)
-
   add_subdirectory(GUI/qt/QtAddons)
   add_subdirectory(GUI/qt/QtImaging)
   add_subdirectory(GUI/qt/ReaderGUI)

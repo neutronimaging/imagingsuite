@@ -20,3 +20,20 @@ The project has a [public webpage](https://neutronimaging.github.io/) where you 
 
 
 
+
+## Core libraries from NICoreLib
+
+`core/` is a frozen copy of [NICoreLib](https://github.com/neutronimaging/NICoreLib) 4.6.1 (CI check
+`core-matches-nicorelib`). The build can take the core libraries from the NICoreLib Conan package instead
+(roadmap #P1); the default still builds `core/`:
+
+```bash
+conan config install conan-config        # adds the Cloudsmith remotes nicorelib-release and nicorelib-devel
+conan build . --profile:all profiles/<profile> -o "&:nicorelib=True" \
+      -cc core.version_ranges:resolve_prereleases=True --build=missing
+```
+
+`-o "&:nicorelib=True"` requires `nicorelib/[>=4.6.1 <5]` and sets the CMake option `IMAGINGSUITE_USE_NICORELIB`.
+`resolve_prereleases` is needed until a NICoreLib release is on `nicorelib-release`; it then also accepts the
+development versions from `nicorelib-devel`. CI builds both variants (`Build-multi-OS.yml`, `core: in-tree` and
+`core: nicorelib`).

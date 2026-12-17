@@ -17,8 +17,6 @@ message("Using Qt${QT_VERSION_MAJOR}")
 
 if (APPLE)
 include_directories(
-    ../../../core/kipl/kipl/include
-    ../../../core/modules/ModuleConfig/include
     Qt6Widgets_INCLUDE_DIRS/QtCharts
     )
 endif()
@@ -26,18 +24,12 @@ endif()
 if (WIN32)
 include_directories(
     ../QtAddons
-    ../../../core/kipl/kipl/include
-    ../../../core/modules/ModuleConfig/include
-    ../../../core/modules/ReaderConfig
-    ../../../core/algorithms/ImagingAlgorithms/include
     Qt6Widgets_INCLUDE_DIRS/QtCharts
     )
 endif()
 
 if (UNIX)
 include_directories(
-    ../../../core/kipl/kipl/include
-    ../../../core/modules/ModuleConfig/include
     Qt6Widgets_INCLUDE_DIRS/QtCharts
     )
 endif()

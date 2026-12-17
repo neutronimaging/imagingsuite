@@ -20,6 +20,7 @@ on:
 
 jobs:
   build:
+    name: ${{ matrix.os }} (core ${{ matrix.core }})
     runs-on: ${{ matrix.os }}
     strategy:
       # Set fail-fast to false to ensure that feedback is delivered for all matrix combinations. Consider changing this to true when your workflow is stable.
@@ -32,23 +33,49 @@ jobs:
       # To add more build types (Release, Debug, RelWithDebInfo, etc.) customize the list.
       matrix:
         include:
+        # core: in-tree builds the frozen copy in core/ (default); nicorelib takes the core libraries from the
+        # NICoreLib Conan package (roadmap #P1, conanfile.py option nicorelib) and runs the same tests and baselines.
           - os: windows-2025
             c_compiler: cl
             cpp_compiler: cl
             cl: 18
             build_type: Release
+            core: in-tree
             build_root: build-imagingsuite
           - os: ubuntu-22.04
             c_compiler: gcc
             cpp_compiler: g++
             gcc: 11
             build_type: Release
+            core: in-tree
             build_root: build-imagingsuite/Release
           - os: macos-15
             c_compiler: clang
             cpp_compiler: clang++
             clang: 15
             build_type: Release
+            core: in-tree
+            build_root: build-imagingsuite/Release
+          - os: windows-2025
+            c_compiler: cl
+            cpp_compiler: cl
+            cl: 18
+            build_type: Release
+            core: nicorelib
+            build_root: build-imagingsuite
+          - os: ubuntu-22.04
+            c_compiler: gcc
+            cpp_compiler: g++
+            gcc: 11
+            build_type: Release
+            core: nicorelib
+            build_root: build-imagingsuite/Release
+          - os: macos-15
+            c_compiler: clang
+            cpp_compiler: clang++
+            clang: 15
+            build_type: Release
+            core: nicorelib
             build_root: build-imagingsuite/Release
 
     steps:
@@ -111,9 +138,9 @@ jobs:
       uses: actions/cache/restore@v5
       with:
         path: ${{ env.CONAN_HOME }}
-        key: conan-${{ matrix.os }}-${{ runner.arch }}-${{ hashFiles('imagingsuite/conanfile.py', 'imagingsuite/profiles/**', 'imagingsuite/conan-config/**') }}
+        key: conan-${{ matrix.os }}-${{ runner.arch }}-${{ matrix.core }}-${{ hashFiles('imagingsuite/conanfile.py', 'imagingsuite/profiles/**', 'imagingsuite/conan-config/**') }}
         restore-keys: |
-          conan-${{ matrix.os }}-${{ runner.arch }}-
+          conan-${{ matrix.os }}-${{ runner.arch }}-${{ matrix.core }}-
 
       # After the cache restore, which would otherwise bring back an older plugin. The compatibility
       # plugin lets MSVC 195 (VS 2026) use ConanCenter's MSVC 194 binaries (see the file's header).
@@ -143,6 +170,13 @@ jobs:
         elif [ "${RUNNER_OS}" == "macOS" -a "${RUNNER_ARCH}" == "ARM64" ]; then
           echo "CONAN_PROFILE=profiles/macos_arm_clang_15_release" >> "$GITHUB_ENV"
         fi
+        # NICoreLib package: until a release is on nicorelib-release, the range also takes development versions
+        # from nicorelib-devel (conan-config/remotes.json)
+        if [ "${{ matrix.core }}" == "nicorelib" ]; then
+          echo "CONAN_CORE_ARGS=-o &:nicorelib=True -cc core.version_ranges:resolve_prereleases=True" >> "$GITHUB_ENV"
+        else
+          echo "CONAN_CORE_ARGS=" >> "$GITHUB_ENV"
+        fi
 
     # Dependencies are installed (and built from source where conancenter has no binary) in a
     # step of their own, so the cache can be saved as soon as they are complete.
@@ -150,7 +184,7 @@ jobs:
       id: conan-deps
       working-directory: imagingsuite
       shell: bash
-      run: conan install . --profile:all "${CONAN_PROFILE}" --build=missing
+      run: conan install . --profile:all "${CONAN_PROFILE}" ${CONAN_CORE_ARGS} --build=missing
 
     # Saved only when all dependencies were installed (a partial cache saved under the final key
     # would never be updated), and before the project build so that a failing project build or
@@ -171,7 +205,7 @@ jobs:
     - name: Build with Conan
       working-directory: imagingsuite
       shell: bash
-      run: conan build . --profile:all "${CONAN_PROFILE}" --build=missing
+      run: conan build . --profile:all "${CONAN_PROFILE}" ${CONAN_CORE_ARGS} --build=missing
 
     - name: Qt Deploy
       working-directory: build-imagingsuite
@@ -206,7 +240,7 @@ jobs:
       if: steps.tests.outcome == 'failure'
       uses: actions/upload-artifact@master
       with:
-        name: ${{runner.os}}-${{runner.arch}}-test-results
+        name: ${{runner.os}}-${{runner.arch}}-test-results${{ matrix.core == 'nicorelib' && '-nicorelib' || '' }}
         path: ${{ matrix.build_root }}/Testing
 
     # Regression baseline (roadmap #P0): a MuhRec reconstruction of TestData compared with a reference volume
@@ -231,7 +265,7 @@ jobs:
       if: always() && steps.baseline.outcome == 'failure'
       uses: actions/upload-artifact@master
       with:
-        name: ${{runner.os}}-${{runner.arch}}-baseline
+        name: ${{runner.os}}-${{runner.arch}}-baseline${{ matrix.core == 'nicorelib' && '-nicorelib' || '' }}
         path: ${{ runner.temp }}/baseline
 
     # Configuration files saved by MuhRec 4.2 and later must keep loading (roadmap #P0; testing/baselines/README.md).
@@ -253,7 +287,7 @@ jobs:
       if: always() && steps.savedconfigs.outcome == 'failure'
       uses: actions/upload-artifact@master
       with:
-        name: ${{runner.os}}-${{runner.arch}}-savedconfigs
+        name: ${{runner.os}}-${{runner.arch}}-savedconfigs${{ matrix.core == 'nicorelib' && '-nicorelib' || '' }}
         path: ${{ runner.temp }}/savedconfigs
 
     - name: Prepare creation of installer
@@ -286,7 +320,7 @@ jobs:
     - name: Upload installers
       uses: actions/upload-artifact@master
       with:
-        name: MuhRec-installer-${{runner.os}}-${{runner.arch}}
+        name: MuhRec-installer-${{runner.os}}-${{runner.arch}}${{ matrix.core == 'nicorelib' && '-nicorelib' || '' }}
         path: imagingsuite/QtInstaller/*MuhRec_Installer*
 
     # Installer smoke test (roadmap #P0): install without a GUI, then run the MuhRec baseline with the installed
@@ -308,14 +342,14 @@ jobs:
       if: always() && steps.smoke.outcome == 'failure'
       uses: actions/upload-artifact@master
       with:
-        name: ${{runner.os}}-${{runner.arch}}-installer-smoke-test
+        name: ${{runner.os}}-${{runner.arch}}-installer-smoke-test${{ matrix.core == 'nicorelib' && '-nicorelib' || '' }}
         path: ${{ runner.temp }}/smoke
 
     - name: Save build artifact Windows
       if: ${{ runner.os == 'Windows' }}
       uses: actions/upload-artifact@master
       with:
-        name: MuhRec-${{runner.os}}-${{runner.arch}}
+        name: MuhRec-${{runner.os}}-${{runner.arch}}${{ matrix.core == 'nicorelib' && '-nicorelib' || '' }}
         path: |
           ${{ matrix.build_root }}/bin/Release/*
           !${{ matrix.build_root }}/bin/Release/t*.exe
@@ -325,7 +359,7 @@ jobs:
       if: ${{ runner.os == 'Linux' }}
       uses: actions/upload-artifact@master
       with:
-        name: MuhRec-${{runner.os}}-${{runner.arch}}
+        name: MuhRec-${{runner.os}}-${{runner.arch}}${{ matrix.core == 'nicorelib' && '-nicorelib' || '' }}
         path: |
           ${{ matrix.build_root }}/bin/*
           !${{ matrix.build_root }}/bin/t*
@@ -337,6 +371,6 @@ jobs:
       if: ${{ runner.os == 'macOS' }}
       uses: actions/upload-artifact@master
       with:
-        name: MuhRec-${{runner.os}}-${{runner.arch}}
+        name: MuhRec-${{runner.os}}-${{runner.arch}}${{ matrix.core == 'nicorelib' && '-nicorelib' || '' }}
         path: |
           ${{ matrix.build_root }}/*.app/*

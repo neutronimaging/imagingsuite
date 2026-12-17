@@ -18,15 +18,18 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 include_directories(
     ../../Framework/ReconFramework/include/
     ../../Preprocessing/StdPreprocModules/include
-     ../../../../core/modules/ModuleConfig/include
-    ../../../../core/kipl/kipl/include/
-    ../../../../core/algorithms/ImagingAlgorithms/include
 )
 
 set(SRC_FILES
     tst_StdPreprocModules.cpp)
 
 add_executable(${TARGET_NAME} ${SRC_FILES})
+
+# StdPreprocModules/include has SpotClean.h and ProjectionFilter.h like ImagingAlgorithms; <SpotClean.h> means the
+# ImagingAlgorithms header, so its directory comes first (it did when the include paths were listed here)
+target_include_directories(${TARGET_NAME} BEFORE PRIVATE
+  $<TARGET_PROPERTY:ImagingAlgorithms,INTERFACE_INCLUDE_DIRECTORIES>
+)
 
 target_link_libraries(${TARGET_NAME}
     PUBLIC

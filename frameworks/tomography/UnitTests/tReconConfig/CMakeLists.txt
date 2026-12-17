@@ -17,9 +17,6 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 include_directories(
     ../../Framework/ReconFramework/include/
-     ../../../../core/modules/ModuleConfig/include
-    ../../../../core/kipl/kipl/include/
-    ../../../../core/algorithms/ImagingAlgorithms/include
 )
 
 set(SRC_FILES
