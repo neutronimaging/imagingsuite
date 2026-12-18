@@ -14,6 +14,31 @@ class MuhrecRecipe(ConanFile):
     # copy in core/; 4.6.1 has the same library code as core/. Packages: conan-config/remotes.json (Cloudsmith).
     options = {"nicorelib": [True, False]}
     default_options = {"*:shared": True, "nicorelib": False}
+
+    def configure(self):
+        # Dependency options as in NICoreLib's conanfile.py, so both builds use the same openblas and armadillo
+        # binaries (with the nicorelib option a different value is an options conflict, and the prebuilt
+        # binaries on Cloudsmith nicorelib-release match these options).
+        # Without DYNAMIC_ARCH OpenBLAS is tuned to the CPU of the machine that built it; a
+        # cached package then crashes with SIGILL on CI runners with an older CPU.
+        # Not on Windows: with DYNAMIC_ARCH OpenBLAS uses variable-length arrays
+        # (driver/level3/syrk_kernel.c), which MSVC does not compile.
+        # macOS arm64: OpenBLAS 0.3.30 with DYNAMIC_ARCH does not link with Apple clang 21 (undefined
+        # sgemm_direct_sme1_* in the ARMV9SME kernels); VORTEX (Apple M1) runs on all Apple Silicon.
+        if self.settings.os == "Macos" and self.settings.arch == "armv8":
+            self.options["openblas"].dynamic_arch = False
+            self.options["openblas"].target = "VORTEX"
+        elif self.settings.os != "Windows":
+            self.options["openblas"].dynamic_arch = True
+        # OpenBLAS compiles its non-kernel code (LAPACK, drivers) for TARGET, which defaults to
+        # the CPU of the build machine even with DYNAMIC_ARCH. Pin it to an AVX2 baseline so a
+        # package built on a newer CPU (e.g. AVX-512) runs on any x86_64 runner (SIGILL otherwise).
+        if self.settings.arch == "x86_64":
+            self.options["openblas"].target = "HASWELL"
+        # No HDF5 in armadillo: nothing in imagingsuite uses armadillo's HDF5 matrix I/O. imagingsuite still
+        # requires hdf5 itself (below).
+        self.options["armadillo"].use_hdf5 = False
+
     def requirements(self):
         self.requires("zlib/[1.3.1]")
         self.requires("openblas/[>=0.3.30 <4]")
