@@ -18,11 +18,8 @@ message("Using Qt${QT_VERSION_MAJOR}")
 
 include_directories(
     ../../Framework/ReconFramework/include/
-    ../../../../core/algorithms/ImagingAlgorithms/include
     ../../../../GUI/qt/QtAddons/
     ../../../../GUI/qt/QtModuleConfigure/
-    ../../../../core/kipl/kipl/include
-    ../../../../core/modules/ModuleConfig/include
     )
 
 set(INC_FILES

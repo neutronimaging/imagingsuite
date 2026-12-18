@@ -4,10 +4,7 @@ project(${TARGET_NAME} VERSION 4.6 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 include_directories(
-    ../../../core/kipl/kipl/include
     # ../../../core/modules/ModuleConfig/include
-    ../../../core/modules/ReaderConfig
-    ../../../core/algorithms/ImagingAlgorithms/include
 )
 
 set(SRC_FILES

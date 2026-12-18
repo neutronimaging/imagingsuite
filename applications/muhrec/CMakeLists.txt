@@ -13,16 +13,11 @@ find_package(Qt6 REQUIRED COMPONENTS Widgets Charts)
 
 
 include_directories(
-    ../../core/kipl/kipl/include
-    ../../core/modules/ModuleConfig/include
-    ../../core/modules/ReaderConfig
-    ../../core/algorithms/ImagingAlgorithms/include
     ../../GUI/qt/QtAddons
     ../../GUI/qt/QtImaging
     ../../GUI/qt/QtModuleConfigure
     ../../GUI/qt/ReaderGUI
     ../../frameworks/tomography/Framework/ReconFramework/include/
-    ../../core/algorithms/ImagingAlgorithms/include
     Qt6Widgets_INCLUDE_DIRS/QtCharts
     )
 

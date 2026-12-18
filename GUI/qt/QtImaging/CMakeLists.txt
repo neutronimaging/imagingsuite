@@ -17,10 +17,6 @@ message("Using Qt${QT_VERSION_MAJOR}")
 
 include_directories(
     ../QtAddons
-    ../../../core/kipl/kipl/include
-    ../../../core/modules/ModuleConfig/include
-    ../../../core/modules/ReaderConfig
-    ../../../core/algorithms/ImagingAlgorithms/include
     Qt6Widgets_INCLUDE_DIRS/QtCharts
     )
 

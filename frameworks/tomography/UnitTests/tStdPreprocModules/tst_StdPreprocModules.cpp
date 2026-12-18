@@ -141,7 +141,7 @@ void TStdPreprocModulesTest::testMorpSpotClean_Process()
     kipl::base::TImage<float,2> img;
     kipl::strings::filenames::CheckPathSlashes(imgname,false);
     kipl::io::ReadTIFF(img,imgname.c_str());
-    size_t nLines = min(40UL,img.Size(1));
+    size_t nLines = std::min<size_t>(40,img.Size(1));
  //   size_t dims[3]={img.Size(0),nLines,8};
     kipl::base::TImage<float,3> img3;
 

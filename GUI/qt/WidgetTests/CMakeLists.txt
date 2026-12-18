@@ -15,10 +15,6 @@ include_directories(
     /opt/local/include
     /opt/local/include/libxml2
     /usr/include/libxml2
-    ../../../core/kipl/kipl/include
-    ../../../core/modules/ModuleConfig/include
-    ../../../core/modules/ReaderConfig
-    ../../../core/algorithms/ImagingAlgorithms/include
     ../../../GUI/qt/QtAddons
     ../../../GUI/qt/QtModuleConfigure
     ../ReaderGUI

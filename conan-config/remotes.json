@@ -1,0 +1,19 @@
+{
+ "remotes": [
+  {
+   "name": "nicorelib-release",
+   "url": "https://conan.cloudsmith.io/neutronimaging/nicorelib-release/",
+   "verify_ssl": true
+  },
+  {
+   "name": "nicorelib-devel",
+   "url": "https://conan.cloudsmith.io/neutronimaging/nicorelib-devel/",
+   "verify_ssl": true
+  },
+  {
+   "name": "conancenter",
+   "url": "https://center2.conan.io",
+   "verify_ssl": true
+  }
+ ]
+}

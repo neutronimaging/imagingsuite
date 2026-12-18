@@ -10,7 +10,10 @@ from io import StringIO
 
 class MuhrecRecipe(ConanFile):
     settings = "os", "compiler", "build_type", "arch"
-    default_options = {"*:shared": True}
+    # nicorelib=True: the core libraries come from the NICoreLib package (roadmap #P1) instead of the frozen
+    # copy in core/; 4.6.1 has the same library code as core/. Packages: conan-config/remotes.json (Cloudsmith).
+    options = {"nicorelib": [True, False]}
+    default_options = {"*:shared": True, "nicorelib": False}
     def requirements(self):
         self.requires("zlib/[1.3.1]")
         self.requires("openblas/[>=0.3.30 <4]")
@@ -26,6 +29,10 @@ class MuhrecRecipe(ConanFile):
         if self.settings.os == "Windows":
             self.requires("dirent/1.24") # Header files only
         #self.requires("qt/[6.6.1]") Does work but QtCharts is not included
+        # Last: declared before the requirements above, Conan reports a conflict on its shared dependencies
+        # (zlib/[1.3.1] against zlib/[1.3.1])
+        if self.options.nicorelib:
+            self.requires("nicorelib/[>=4.6.1 <5]")
 
 
     def build_requirements(self): # Only used if conanbuild.bat environment is used, such as by "conan build ."
@@ -45,6 +52,7 @@ class MuhrecRecipe(ConanFile):
         deps = CMakeDeps(self)
         deps.generate()
         tc = CMakeToolchain(self, generator="Ninja") #default is None
+        tc.cache_variables["IMAGINGSUITE_USE_NICORELIB"] = bool(self.options.nicorelib)
         tc.generate()
         # The rest of generate() is only needed for GUI/desktop builds
         if "QTPATH" not in os.environ:

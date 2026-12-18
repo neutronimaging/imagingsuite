@@ -6,12 +6,6 @@ set(CMAKE_INCLUDE_CURRENT_DIR ON)
 
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-include_directories(
-    ../../../../core/kipl/kipl/include
-    ../../../../core/algorithms/ImagingAlgorithms/include
-    ../../../../core/modules/ModuleConfig/include
-    ../../../../core/modules/ReaderConfig
-)
 
 set(INC_FILES
     include/ReconHelpers.h
