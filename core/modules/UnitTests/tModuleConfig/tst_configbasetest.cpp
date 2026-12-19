@@ -6,7 +6,6 @@
 #include <QDir>
 
 #include <ModuleException.h>
-#include <ReconConfig.h>
 #include <modulelibnamemanager.h>
 #include <strings/filenames.h>
 #include "dummyconfig.h"
@@ -102,8 +101,7 @@ void ConfigBaseTest::testAssignment()
 
 void ConfigBaseTest::testConfigChanged()
 {
-        //DummyConfig a(""),b("");
-        ReconConfig a(""),b("");
+        DummyConfig a(""),b("");
         std::list<std::string> freelist;
         qDebug()<<"start";
 
@@ -124,8 +122,7 @@ void ConfigBaseTest::testConfigChanged()
         b.ProjectionInfo.dose_roi[2]=1234;
         QVERIFY2(a.ConfigChanged(b,freelist) == true , "Two parameters in the free list, three changed");
 
-        ReconConfig c(""),d("");
-        // DummyConfig c(""),d("");
+        DummyConfig c(""),d("");
         QVERIFY2(c.ConfigChanged(d,freelist) == false , "Two parameters in the free list, same config");
 }
 
@@ -137,8 +134,7 @@ void ConfigBaseTest::testEvalArg()
     std::string value;
 
     arg="userinformation:sample=mouse";
-    ReconConfig config("");
-    // DummyConfig config("");
+    DummyConfig config("");
 
     config.EvalArg(arg, group, var, value);
 
@@ -187,11 +183,13 @@ void ConfigBaseTest::testGetCommandLinePars()
     args.push_back("projections:center=100.45");
 
 
-    ReconConfig config("");
-
-    // DummyConfig config("");
+    DummyConfig config("");
 
     config.GetCommandLinePars(args);
+
+    // ConfigBase::ParseArgv handles userinformation, DummyConfig::ParseArgv projections; the -f file is not read
+    QCOMPARE(config.UserInformation.sSample, std::string("mouse"));
+    QCOMPARE(config.ProjectionInfo.fCenter, 100.45f);
 }
 
 void ConfigBaseTest::testLibNameManagerMac()

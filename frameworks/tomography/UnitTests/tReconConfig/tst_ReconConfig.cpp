@@ -4,6 +4,9 @@
 #include <QDebug>
 
 // add necessary includes here
+#include <list>
+#include <string>
+
 #include <ReconConfig.h>
 #include <base/KiplException.h>
 #include <strings/filenames.h>
@@ -24,6 +27,7 @@ private slots:
     void testConfigAssignment();
     void testScanTypeEnum();
     void testSkipEnums();
+    void testConfigChanged();
 };
 
 
@@ -616,6 +620,34 @@ void ReconConfigTests::testConfigAssignment()
     QCOMPARE(newconfig.ProjectionInfo.eRotate,            config.ProjectionInfo.eRotate);
 
     QCOMPARE(newconfig.ProjectionInfo.eDirection,         config.ProjectionInfo.eDirection);
+}
+
+// ConfigBase::ConfigChanged with ReconConfig's WriteXML (moved from core/modules/UnitTests/tModuleConfig, which
+// tests ConfigBase with its own DummyConfig since 2026-12)
+void ReconConfigTests::testConfigChanged()
+{
+    ReconConfig a(""),b("");
+    std::list<std::string> freelist;
+
+    QVERIFY2(a.ConfigChanged(b,freelist) == false, "Same config failed");
+
+    b.ProjectionInfo.fCenter=1234.0f;
+    QVERIFY2(a.ConfigChanged(b,freelist) == true, "One parameter changed failed");
+
+    freelist.push_back("center");
+    QVERIFY2(a.ConfigChanged(b,freelist) == false, "One parameter in the free list changed");
+
+    freelist.push_back("correcttilt");
+    QVERIFY2(a.ConfigChanged(b,freelist) == false, "Two parameters in the free list one changed");
+
+    b.ProjectionInfo.bCorrectTilt=true;
+    QVERIFY2(a.ConfigChanged(b,freelist) == false, "Two parameters in the free list both changed");
+
+    b.ProjectionInfo.dose_roi[2]=1234;
+    QVERIFY2(a.ConfigChanged(b,freelist) == true, "Two parameters in the free list, three changed");
+
+    ReconConfig c(""),d("");
+    QVERIFY2(c.ConfigChanged(d,freelist) == false, "Two parameters in the free list, same config");
 }
 
 #ifdef __APPLE__
