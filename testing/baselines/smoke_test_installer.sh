@@ -49,4 +49,11 @@ if [ ! -x "$program" ]; then
     exit 1
 fi
 
+# The core libraries the installation ships (from core/ or from the NICoreLib package; roadmap #P1)
+echo "Core libraries in the installation:"
+for lib in kipl ModuleConfig ReaderConfig ImagingAlgorithms AdvancedFilters ImagingQAAlgorithms; do
+    found=$(find "$target" \( -name "lib$lib.so*" -o -name "lib$lib.dylib" -o -name "$lib.dll" \) | sed "s#^$target/##" | sort | tr '\n' ' ')
+    echo "  $lib: ${found:-not found}"
+done
+
 bash "$here/run_muhrec_baseline.sh" "$program" "$testdata" "$work"
