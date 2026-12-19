@@ -219,6 +219,9 @@ jobs:
           cd Release
           ${QTPATH}/bin/macdeployqt muhrec.app
           ${QTPATH}/bin/macdeployqt imageviewer.app
+          # macdeployqt deploys only the cocoa platform plugin; offscreen lets MuhRec -f run without a display
+          # (servers, the installer smoke test). It finds QtGui and QtCore through MuhRec's @loader_path/../Frameworks.
+          cp "${QTPATH}/plugins/platforms/libqoffscreen.dylib" muhrec.app/Contents/PlugIns/platforms/
         fi
 
     - name: Ammend shared libraries runpaths

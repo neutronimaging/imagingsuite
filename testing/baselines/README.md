@@ -92,6 +92,12 @@ installer ships (roadmap #P1, "installers ship the NICoreLib shared libraries").
 it finds in the installation (kipl, ModuleConfig, ReaderConfig, ImagingAlgorithms, AdvancedFilters,
 ImagingQAAlgorithms).
 
+Without the Qt installation, MuhRec needs the `offscreen` platform plugin from the installation (the smoke test sets
+`QT_QPA_PLATFORM=offscreen`). The installers ship it on Linux (`conanfile.py`, next to `xcb`) and macOS (copied into
+`MuhRec.app/Contents/PlugIns/platforms` after `macdeployqt`, which deploys only `cocoa`); this also makes `MuhRec -f`
+work on machines without a display. Found by the first run of this check (pull request #878): before, `offscreen` came
+from the Qt installation on the runner.
+
 The macOS ARM64 installer program is x86_64 (seen in the installer of master run 49373966650; the cause, probably the
 Qt Installer Framework 4.7 build, is to be confirmed): on Apple Silicon it needs Rosetta.
 

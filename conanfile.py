@@ -110,6 +110,8 @@ class MuhrecRecipe(ConanFile):
             for library in Qt_linux_library_list:
                 copy(self, "lib"+library+".so*", os.path.join(qtpath, "lib"), self.lib_folder)
             copy(self, "libqxcb.so", os.path.join(qtpath, "plugins", "platforms"), os.path.join(bin_folder, "platforms"))
+            # offscreen: MuhRec -f without a display (servers, CI smoke test with QT_QPA_PLATFORM=offscreen)
+            copy(self, "libqoffscreen.so", os.path.join(qtpath, "plugins", "platforms"), os.path.join(bin_folder, "platforms"))
         
         if self.settings.os == "Windows":
             dst = os.path.join(bin_folder,"resources")
