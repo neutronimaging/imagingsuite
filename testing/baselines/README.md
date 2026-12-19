@@ -85,6 +85,13 @@ baseline above with the installed program: `MuhRecCLI.exe` on Windows, `MuhRec.a
 `bin/MuhRec` on Linux. It checks that the installer runs and that the installed application starts, loads the
 configuration and its module libraries and reconstructs the same volume.
 
+The build's binaries have absolute rpaths into the Conan cache and the Qt installation, so on the CI runner a
+library missing from the installer would still be found there. The CI step therefore renames `CONAN_HOME` and the Qt
+folder (`QTPATH`) during the smoke test and puts them back afterwards: the installed program can only load what the
+installer ships (roadmap #P1, "installers ship the NICoreLib shared libraries"). The script lists the core libraries
+it finds in the installation (kipl, ModuleConfig, ReaderConfig, ImagingAlgorithms, AdvancedFilters,
+ImagingQAAlgorithms).
+
 The macOS ARM64 installer program is x86_64 (seen in the installer of master run 49373966650; the cause, probably the
 Qt Installer Framework 4.7 build, is to be confirmed): on Apple Silicon it needs Rosetta.
 

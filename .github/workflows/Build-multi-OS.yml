@@ -336,7 +336,19 @@ jobs:
           macOS)   inst=imagingsuite/QtInstaller/${RUNNER_OS}-${RUNNER_ARCH}_MuhRec_Installer.app; venvpy="$RUNNER_TEMP/baseline-venv/bin/python" ;;
           Linux)   inst=imagingsuite/QtInstaller/${RUNNER_OS}-${RUNNER_ARCH}_MuhRec_Installer; venvpy="$RUNNER_TEMP/baseline-venv/bin/python" ;;
         esac
+        # The build's binaries carry absolute rpaths into the Conan cache and the Qt installation (and on Windows
+        # these could be on PATH): hide both, so that the installed program can only load what the installer ships
+        # (roadmap #P1: installers ship the NICoreLib shared libraries). Put back afterwards for later steps.
+        hidden=()
+        for d in "$CONAN_HOME" "$QTPATH"; do
+          d=$(cd "$d" && pwd)
+          mv "$d" "$d.hidden-by-smoke-test" && hidden+=("$d") && echo "Hidden during the smoke test: $d"
+        done
+        set +e
         PYTHON="$venvpy" bash imagingsuite/testing/baselines/smoke_test_installer.sh "$inst" "$RUNNER_TEMP/muhrec-installed" TestData "$RUNNER_TEMP/smoke"
+        status=$?
+        for d in "${hidden[@]}"; do mv "$d.hidden-by-smoke-test" "$d"; done
+        exit $status
 
     - name: Archive installer smoke test output
       if: always() && steps.smoke.outcome == 'failure'
