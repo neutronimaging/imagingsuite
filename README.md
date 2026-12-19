@@ -29,11 +29,12 @@ The project has a [public webpage](https://neutronimaging.github.io/) where you 
 
 ```bash
 conan config install conan-config        # adds the Cloudsmith remotes nicorelib-release and nicorelib-devel
-conan build . --profile:all profiles/<profile> -o "&:nicorelib=True" \
-      -cc core.version_ranges:resolve_prereleases=True --build=missing
+conan build . --profile:all profiles/<profile> -o "&:nicorelib=True" --build=missing
 ```
 
 `-o "&:nicorelib=True"` requires `nicorelib/[>=4.6.1 <5]` and sets the CMake option `IMAGINGSUITE_USE_NICORELIB`.
-`resolve_prereleases` is needed until a NICoreLib release is on `nicorelib-release`; it then also accepts the
-development versions from `nicorelib-devel`. CI builds both variants (`Build-multi-OS.yml`, `core: in-tree` and
-`core: nicorelib`).
+The range takes NICoreLib releases only (`nicorelib-release`). To build against a NICoreLib development version
+(`nicorelib-devel`, built from NICoreLib's master) add `-cc core.version_ranges:resolve_prereleases=True --update`;
+to build against a local NICoreLib checkout, register it with a release version above the latest release, e.g.
+`conan editable add <NICoreLib> --version 4.6.3` (with its own development version the range does not pick it).
+CI builds both variants (`Build-multi-OS.yml`, `core: in-tree` and `core: nicorelib`).
