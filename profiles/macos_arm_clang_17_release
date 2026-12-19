@@ -1,0 +1,12 @@
+# macOS arm64 CI (macos-15 runners: Xcode 16.4, Apple clang 17), as NICoreLib's profile of the same name.
+# compiler.version must match the runner's compiler: Conan's binaries on ConanCenter and Cloudsmith
+# (nicorelib-release) are found by it; with another value every dependency is built from source.
+[settings]
+os=Macos
+arch=armv8
+build_type=Release
+compiler=apple-clang
+compiler.version=17
+compiler.cppstd=20
+compiler.libcxx=libc++
+[options]
