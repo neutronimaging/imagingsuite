@@ -168,7 +168,7 @@ jobs:
         elif [ "${RUNNER_OS}" == "macOS" -a "${RUNNER_ARCH}" == "X64" ]; then
           echo "CONAN_PROFILE=profiles/macos_x64_clang_14_release" >> "$GITHUB_ENV"
         elif [ "${RUNNER_OS}" == "macOS" -a "${RUNNER_ARCH}" == "ARM64" ]; then
-          echo "CONAN_PROFILE=profiles/macos_arm_clang_15_release" >> "$GITHUB_ENV"
+          echo "CONAN_PROFILE=profiles/macos_arm_clang_17_release" >> "$GITHUB_ENV"
         fi
         # NICoreLib package: the range nicorelib/[>=4.6.1 <5] takes releases only (nicorelib-release,
         # conan-config/remotes.json); the development versions on nicorelib-devel need resolve_prereleases
