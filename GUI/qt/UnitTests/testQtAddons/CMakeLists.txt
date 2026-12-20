@@ -1,7 +1,6 @@
 
-
 set(TARGET_NAME "tQtAddons")
-project(tLogging LANGUAGES CXX)
+project(${TARGET_NAME} LANGUAGES CXX)
 
 enable_testing()
 
@@ -16,7 +15,7 @@ set(CMAKE_AUTORCC ON)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 include_directories(
-    ../../kipl/include
+    ../../QtAddons
     )
 
 set(SRC_FILES
@@ -28,6 +27,7 @@ add_executable(${TARGET_NAME} ${SRC_FILES})
 target_link_libraries(${TARGET_NAME}
     PRIVATE
         Qt6::Test
+        QtAddons
         kipl
     )
 
