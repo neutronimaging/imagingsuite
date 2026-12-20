@@ -8,13 +8,12 @@ set(CMAKE_AUTORCC ON)
 
 
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-find_package(Qt6 REQUIRED COMPONENTS Widgets Charts)
-find_package(QT NAMES Qt6 COMPONENTS Widgets Charts REQUIRED)
+find_package(Qt6 REQUIRED COMPONENTS Widgets Charts PrintSupport)
+find_package(QT NAMES Qt6 COMPONENTS Widgets Charts PrintSupport REQUIRED)
+
+# Demo program for QtAddons, QtModuleConfigure and ReaderGUI (not a unit test; not installed)
 
 include_directories(
-    /opt/local/include
-    /opt/local/include/libxml2
-    /usr/include/libxml2
     ../../../GUI/qt/QtAddons
     ../../../GUI/qt/QtModuleConfigure
     ../ReaderGUI
@@ -28,37 +27,11 @@ set(PROJECT_SOURCES
         mainwindow.ui
 )
 
-message(App Qt${QT_VERSION_MAJOR})
+qt_add_executable(${TARGET_NAME} MANUAL_FINALIZATION ${PROJECT_SOURCES})
 
-if(${QT_VERSION_MAJOR} GREATER_EQUAL 6)
-    qt_add_executable(${TARGET_NAME}
-        MANUAL_FINALIZATION
-        ${PROJECT_SOURCES}
-    )
-# Define target properties for Android with Qt 6 as:
-#    set_property(TARGET untitled4 APPEND PROPERTY QT_ANDROID_PACKAGE_SOURCE_DIR
-#                 ${CMAKE_CURRENT_SOURCE_DIR}/android)
-# For more information, see https://doc.qt.io/qt-6/qt-add-executable.html#target-creation
-else()
-    if(ANDROID)
-        add_library(${TARGET_NAME} SHARED
-            ${PROJECT_SOURCES}
-        )
-# Define properties for Android with Qt 5 after find_package() calls as:
-#    set(ANDROID_PACKAGE_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/android")
-    else()
-        add_executable(${TARGET_NAME}
-            ${PROJECT_SOURCES}
-        )
-    endif()
-endif()
-
-
-
-target_link_libraries(${TARGET_NAME} PUBLIC
-    Qt${QT_VERSION_MAJOR}::Core
-    Qt${QT_VERSION_MAJOR}::Widgets
-    LibXml2::LibXml2 
+target_link_libraries(${TARGET_NAME} PRIVATE
+    Qt6::Core
+    Qt6::Widgets
     kipl
     ModuleConfig
     ImagingAlgorithms
@@ -77,9 +50,4 @@ set_target_properties(${TARGET_NAME} PROPERTIES
 
 )
 
-if(QT_VERSION_MAJOR EQUAL 6)
-    qt_finalize_executable(${TARGET_NAME})
-endif()
-
-install(TARGETS ${TARGET_NAME} DESTINATION ${CMAKE_INSTALL_PREFIX}/applications
-        LIBRARY DESTINATION ${CMAKE_INSTALL_PREFIX}/applications/${TARGET_NAME}.app/Contents/Frameworks)
+qt_finalize_executable(${TARGET_NAME})

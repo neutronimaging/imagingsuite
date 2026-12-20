@@ -23,7 +23,7 @@ MainWindow::MainWindow(QWidget *parent) :
     m_fScale(1.0)
 {
     ui->setupUi(this);
-    kipl::logging::Logger::AddLogTarget(*logdlg);
+    kipl::logging::Logger::addLogTarget(dynamic_cast<kipl::logging::LogWriter *>(logdlg));
     connect(ui->TestButton,SIGNAL(clicked()),this,SLOT(TestClicked()));
     connect(ui->PlotButton,SIGNAL(clicked()),this,SLOT(PlotClicked()));
     connect(ui->GetModulesButton,SIGNAL(clicked()),this,SLOT(GetModulesClicked()));

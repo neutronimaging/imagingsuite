@@ -11,6 +11,8 @@ cmake_minimum_required(VERSION 3.30)
 project(imagingsuite VERSION 4.3 LANGUAGES CXX)
 
 option(BUILD_GUI "Build Qt GUI applications and unit tests" ON)
+# Off by default: the installer steps package every program in the build folder
+option(BUILD_GUI_DEMOS "Build the GUI demo programs WidgetTests and ImagingTests (needs BUILD_GUI)" OFF)
 # Roadmap #P1: take kipl, ImagingAlgorithms, AdvancedFilters, ImagingQAAlgorithms, ModuleConfig and ReaderConfig from
 # the NICoreLib Conan package (conanfile.py option nicorelib=True) instead of building the frozen copy in core/.
 option(IMAGINGSUITE_USE_NICORELIB "Use the NICoreLib package instead of building core/" OFF)
@@ -258,7 +260,10 @@ if(BUILD_GUI)
   add_subdirectory(GUI/qt/QtImaging)
   add_subdirectory(GUI/qt/ReaderGUI)
   add_subdirectory(GUI/qt/QtModuleConfigure)
-  #add_subdirectory(GUI/qt/WidgetTests)
+  if(BUILD_GUI_DEMOS)
+    add_subdirectory(GUI/qt/WidgetTests)
+    add_subdirectory(GUI/qt/ImagingTests)
+  endif()
 endif()
 
 # Tomography
