@@ -200,6 +200,12 @@ if(IMAGINGSUITE_USE_NICORELIB)
     set_target_properties(nicorelib::${lib} PROPERTIES SYSTEM FALSE)
     add_library(${lib} ALIAS nicorelib::${lib})
   endforeach()
+  # In-tree, kipl passes the OpenMP flags on to everything that links it; the package does not. Without them the
+  # "#pragma omp" loops here (FDKBackProjectors, StdPreprocModules, kipl's header templates) run on one thread.
+  find_package(OpenMP)
+  if(OpenMP_CXX_FOUND)
+    target_link_libraries(nicorelib::kipl INTERFACE OpenMP::OpenMP_CXX)
+  endif()
 else()
   add_subdirectory(core/kipl/kipl)
 
