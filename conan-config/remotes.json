@@ -11,6 +11,16 @@
    "verify_ssl": true
   },
   {
+   "name": "niguilib-release",
+   "url": "https://conan.cloudsmith.io/neutronimaging/niguilib-release/",
+   "verify_ssl": true
+  },
+  {
+   "name": "niguilib-devel",
+   "url": "https://conan.cloudsmith.io/neutronimaging/niguilib-devel/",
+   "verify_ssl": true
+  },
+  {
    "name": "conancenter",
    "url": "https://center2.conan.io",
    "verify_ssl": true

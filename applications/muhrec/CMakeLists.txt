@@ -13,10 +13,6 @@ find_package(Qt6 REQUIRED COMPONENTS Widgets Charts)
 
 
 include_directories(
-    ../../GUI/qt/QtAddons
-    ../../GUI/qt/QtImaging
-    ../../GUI/qt/QtModuleConfigure
-    ../../GUI/qt/ReaderGUI
     ../../frameworks/tomography/Framework/ReconFramework/include/
     Qt6Widgets_INCLUDE_DIRS/QtCharts
     )
@@ -107,7 +103,7 @@ qt_add_executable(${TARGET_NAME}
 # Ensure local QtAddons headers are searched before external include paths
 # (e.g. Homebrew) to avoid picking an unrelated plotter.h.
 target_include_directories(${TARGET_NAME} BEFORE PRIVATE
-    ${CMAKE_SOURCE_DIR}/GUI/qt/QtAddons
+    $<TARGET_PROPERTY:QtAddons,INTERFACE_INCLUDE_DIRECTORIES>
 )
 
 if (WIN32)

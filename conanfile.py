@@ -1,4 +1,5 @@
 from conan import ConanFile
+from conan.errors import ConanInvalidConfiguration
 from conan.tools.cmake import CMakeToolchain, CMake, cmake_layout, CMakeDeps
 from conan.tools.env import VirtualRunEnv
 from conan.tools.files import copy
@@ -12,8 +13,10 @@ class MuhrecRecipe(ConanFile):
     settings = "os", "compiler", "build_type", "arch"
     # nicorelib=True: the core libraries come from the NICoreLib package (roadmap #P1) instead of the frozen
     # copy in core/; 4.6.1 has the same library code as core/. Packages: conan-config/remotes.json (Cloudsmith).
-    options = {"nicorelib": [True, False]}
-    default_options = {"*:shared": True, "nicorelib": False}
+    # niguilib=True (needs nicorelib=True): the Qt GUI libraries come from the NIGUILib package (roadmap #P2) instead of
+    # the frozen copy in GUI/qt.
+    options = {"nicorelib": [True, False], "niguilib": [True, False]}
+    default_options = {"*:shared": True, "nicorelib": False, "niguilib": False}
 
     def configure(self):
         # Dependency options as in NICoreLib's conanfile.py, so both builds use the same openblas and armadillo
@@ -58,7 +61,11 @@ class MuhrecRecipe(ConanFile):
         # (zlib/[1.3.1] against zlib/[1.3.1])
         if self.options.nicorelib:
             self.requires("nicorelib/[>=4.6.1 <5]")
-
+        if self.options.niguilib:
+            if not self.options.nicorelib:
+                # niguilib links the kipl of the NICoreLib package; with core/ a program would load two different kipl
+                raise ConanInvalidConfiguration('The option niguilib=True needs nicorelib=True')
+            self.requires("niguilib/[>=4.6 <5]")
 
     def build_requirements(self): # Only used if conanbuild.bat environment is used, such as by "conan build ."
         self.tool_requires("ninja/[1.13.1]")
@@ -78,6 +85,7 @@ class MuhrecRecipe(ConanFile):
         deps.generate()
         tc = CMakeToolchain(self, generator="Ninja") #default is None
         tc.cache_variables["IMAGINGSUITE_USE_NICORELIB"] = bool(self.options.nicorelib)
+        tc.cache_variables["IMAGINGSUITE_USE_NIGUILIB"] = bool(self.options.niguilib)
         tc.generate()
         # The rest of generate() is only needed for GUI/desktop builds
         if "QTPATH" not in os.environ:

@@ -16,8 +16,6 @@ message("Using Qt${QT_VERSION_MAJOR}")
 
 include_directories(
     ../../Framework/ReconFramework/include/
-    ../../../../GUI/qt/QtAddons/
-    ../../../../GUI/qt/QtModuleConfigure/
     ../StdPreprocModules/include
 
     )
@@ -84,7 +82,7 @@ add_library(${TARGET_NAME} SHARED
 # Ensure local QtAddons headers are searched before external include paths
 # (e.g. Homebrew) to avoid picking an unrelated plotter.h.
 target_include_directories(${TARGET_NAME} BEFORE PRIVATE
-  ${CMAKE_SOURCE_DIR}/GUI/qt/QtAddons
+  $<TARGET_PROPERTY:QtAddons,INTERFACE_INCLUDE_DIRECTORIES>
 )
 # StdPreprocModules/include has SpotClean.h and ProjectionFilter.h like ImagingAlgorithms; <SpotClean.h> means the
 # ImagingAlgorithms header, so its directory comes first (it did when the include paths were listed here)
