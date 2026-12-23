@@ -1,0 +1,31 @@
+# GUI/qt is frozen (roadmap #P2): the library sources must stay as they were when NIGUILib was imported.
+name: GUI freeze
+
+on:
+  pull_request:
+    branches:
+      - master
+    paths:
+      - 'GUI/qt/**'
+      - '.github/workflows/gui-freeze.yml'
+  push:
+    branches:
+      - master
+    paths:
+      - 'GUI/qt/**'
+      - '.github/workflows/gui-freeze.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  gui-qt-is-frozen:
+    runs-on: ubuntu-24.04
+    steps:
+    - name: Checkout imagingsuite
+      uses: actions/checkout@v6
+      with:
+        fetch-depth: 0
+
+    - name: Compare GUI/qt with the import commit
+      run: bash GUI/qt/check_freeze.sh

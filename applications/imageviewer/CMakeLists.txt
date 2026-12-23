@@ -14,10 +14,6 @@ find_package(Qt6 REQUIRED COMPONENTS Widgets Charts Concurrent)
 
 
 include_directories(
-    ../../GUI/qt/QtAddons
-    ../../GUI/qt/QtImaging
-    ../../GUI/qt/QtModuleConfigure
-    ../../GUI/qt/ReaderGUI
     ../../frameworks/tomography/Framework/ReconFramework/include/
     Qt6Widgets_INCLUDE_DIRS/QtCharts
     )

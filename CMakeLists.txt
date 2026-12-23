@@ -16,6 +16,13 @@ option(BUILD_GUI_DEMOS "Build the GUI demo programs WidgetTests and ImagingTests
 # Roadmap #P1: take kipl, ImagingAlgorithms, AdvancedFilters, ImagingQAAlgorithms, ModuleConfig and ReaderConfig from
 # the NICoreLib Conan package (conanfile.py option nicorelib=True) instead of building the frozen copy in core/.
 option(IMAGINGSUITE_USE_NICORELIB "Use the NICoreLib package instead of building core/" OFF)
+# Roadmap #P2: take QtAddons, QtImaging, QtModuleConfigure and ReaderGUI from the NIGUILib Conan package (conanfile.py
+# option niguilib=True) instead of building the frozen copy in GUI/qt.
+option(IMAGINGSUITE_USE_NIGUILIB "Use the NIGUILib package instead of building GUI/qt" OFF)
+if(IMAGINGSUITE_USE_NIGUILIB AND NOT IMAGINGSUITE_USE_NICORELIB)
+  # NIGUILib links the kipl of the NICoreLib package; with core/ a program would load two different kipl
+  message(FATAL_ERROR "IMAGINGSUITE_USE_NIGUILIB needs IMAGINGSUITE_USE_NICORELIB")
+endif()
 
 set(CMAKE_FIND_DEBUG_MODE OFF)
 # require C++20
@@ -193,6 +200,12 @@ if(IMAGINGSUITE_USE_NICORELIB)
     set_target_properties(nicorelib::${lib} PROPERTIES SYSTEM FALSE)
     add_library(${lib} ALIAS nicorelib::${lib})
   endforeach()
+  # In-tree, kipl passes the OpenMP flags on to everything that links it; the package does not. Without them the
+  # "#pragma omp" loops here (FDKBackProjectors, StdPreprocModules, kipl's header templates) run on one thread.
+  find_package(OpenMP)
+  if(OpenMP_CXX_FOUND)
+    target_link_libraries(nicorelib::kipl INTERFACE OpenMP::OpenMP_CXX)
+  endif()
 else()
   add_subdirectory(core/kipl/kipl)
 
@@ -254,12 +267,26 @@ else()
   target_include_directories(ReaderConfig INTERFACE ${PROJECT_SOURCE_DIR}/core/modules/ReaderConfig)
 endif()
 
-if(BUILD_GUI)
-  add_subdirectory(GUI/qt/QtAddons)
+# Qt GUI libraries: the NIGUILib package, or the frozen copy in GUI/qt (its unit test runs in NIGUILib's CI)
+set(IMAGINGSUITE_GUI_LIBRARIES QtAddons QtImaging QtModuleConfigure ReaderGUI)
+if(BUILD_GUI AND IMAGINGSUITE_USE_NIGUILIB)
+  find_package(NIGUILib REQUIRED) # also checks the Qt version
+  message(STATUS "GUI libraries from the NIGUILib package (${NIGUILib_DIR})")
+  # Plain names and -I include directories, as for the core libraries above
+  foreach(lib IN LISTS IMAGINGSUITE_GUI_LIBRARIES)
+    set_target_properties(niguilib::${lib} PROPERTIES SYSTEM FALSE)
+    add_library(${lib} ALIAS niguilib::${lib})
+  endforeach()
+  if(BUILD_GUI_DEMOS)
+    message(WARNING "BUILD_GUI_DEMOS is ignored with the NIGUILib package: the demo programs are in NIGUILib")
+  endif()
+elseif(BUILD_GUI)
+  foreach(lib IN LISTS IMAGINGSUITE_GUI_LIBRARIES)
+    add_subdirectory(GUI/qt/${lib})
+    # Consumers get the include directories from the targets, as with the package
+    target_include_directories(${lib} INTERFACE ${PROJECT_SOURCE_DIR}/GUI/qt/${lib})
+  endforeach()
   add_subdirectory(GUI/qt/UnitTests/testQtAddons) # Qt Test
-  add_subdirectory(GUI/qt/QtImaging)
-  add_subdirectory(GUI/qt/ReaderGUI)
-  add_subdirectory(GUI/qt/QtModuleConfigure)
   if(BUILD_GUI_DEMOS)
     add_subdirectory(GUI/qt/WidgetTests)
     add_subdirectory(GUI/qt/ImagingTests)

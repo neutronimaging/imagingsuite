@@ -49,9 +49,11 @@ if [ ! -x "$program" ]; then
     exit 1
 fi
 
-# The core libraries the installation ships (from core/ or from the NICoreLib package; roadmap #P1)
-echo "Core libraries in the installation:"
-for lib in kipl ModuleConfig ReaderConfig ImagingAlgorithms AdvancedFilters ImagingQAAlgorithms; do
+# The core and GUI libraries the installation ships (from core/ and GUI/qt, or from the NICoreLib and NIGUILib
+# packages; roadmap #P1, #P2)
+echo "Core and GUI libraries in the installation:"
+for lib in kipl ModuleConfig ReaderConfig ImagingAlgorithms AdvancedFilters ImagingQAAlgorithms \
+           QtAddons QtImaging QtModuleConfigure ReaderGUI; do
     found=$(find "$target" \( -name "lib$lib.so*" -o -name "lib$lib.dylib" -o -name "$lib.dll" \) | sed "s#^$target/##" | sort | tr '\n' ' ')
     echo "  $lib: ${found:-not found}"
 done

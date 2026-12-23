@@ -38,3 +38,18 @@ The range takes NICoreLib releases only (`nicorelib-release`). To build against 
 to build against a local NICoreLib checkout, register it with a release version above the latest release, e.g.
 `conan editable add <NICoreLib> --version 4.6.3` (with its own development version the range does not pick it).
 CI builds both variants (`Build-multi-OS.yml`, `core: in-tree` and `core: nicorelib`).
+
+## Qt GUI libraries from NIGUILib
+
+`GUI/qt` is frozen: changes to `QtAddons`, `QtImaging`, `QtModuleConfigure` and `ReaderGUI` go to
+[NIGUILib](https://github.com/neutronimaging/NIGUILib). The build can take them from the NIGUILib Conan package
+(roadmap #P2), together with the NICoreLib package; the default still builds `GUI/qt`:
+
+```bash
+conan config install conan-config
+conan build . --profile:all profiles/<profile> -o "&:nicorelib=True" -o "&:niguilib=True" --build=missing
+```
+
+`-o "&:niguilib=True"` requires `niguilib/[>=4.6 <5]`, sets the CMake option `IMAGINGSUITE_USE_NIGUILIB` and needs the Qt
+version the package was built with (6.10.3); CMake stops with another one. `testQtAddons` and the GUI demo programs are
+then not built here: they are in NIGUILib. CI: `core: niguilib`.
