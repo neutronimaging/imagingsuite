@@ -13,7 +13,7 @@ changed=$(git diff --name-status "$import" -- "${paths[@]}")
 if [ -n "$changed" ]; then
     echo "$changed"
     echo "GUI/qt is frozen: the files above differ from $import. Make GUI library changes in NIGUILib; imagingsuite"
-    echo "gets them through the package (conanfile.py option niguilib). See README.md, Qt GUI libraries from NIGUILib."
+    echo "gets them through the package (conanfile.py option niguilib, default). See README.md."
     exit 1
 fi
 echo "GUI/qt matches $import (CMakeLists.txt not compared)"

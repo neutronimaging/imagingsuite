@@ -7,6 +7,6 @@ GUI components developed for the applications in the imaging suite
 ## Frozen: library changes go to NIGUILib
 
 `QtAddons`, `QtImaging`, `QtModuleConfigure` and `ReaderGUI` are developed in
-[NIGUILib](https://github.com/neutronimaging/NIGUILib). `GUI/qt` is the copy imagingsuite builds until it uses the
-NIGUILib Conan package (roadmap #P2, see the main README); then it is removed. Nothing is ported back: NIGUILib has
+[NIGUILib](https://github.com/neutronimaging/NIGUILib). imagingsuite takes them from its Conan package (roadmap
+#P2, see the main README). `GUI/qt` is the fallback copy; it is removed after one release with the package. Nothing is ported back: NIGUILib has
 changed since the import. The workflow *GUI freeze* (`GUI/qt/check_freeze.sh`) fails if the library sources change.

@@ -14,14 +14,14 @@ option(BUILD_GUI "Build Qt GUI applications and unit tests" ON)
 # Off by default: the installer steps package every program in the build folder
 option(BUILD_GUI_DEMOS "Build the GUI demo programs WidgetTests and ImagingTests (needs BUILD_GUI)" OFF)
 # Roadmap #P1: take kipl, ImagingAlgorithms, AdvancedFilters, ImagingQAAlgorithms, ModuleConfig and ReaderConfig from
-# the NICoreLib Conan package (conanfile.py option nicorelib=True) instead of building the frozen copy in core/.
-option(IMAGINGSUITE_USE_NICORELIB "Use the NICoreLib package instead of building core/" OFF)
+# the NICoreLib Conan package (conanfile.py option nicorelib, default); OFF builds the frozen copy in core/.
+option(IMAGINGSUITE_USE_NICORELIB "Use the NICoreLib package instead of building core/" ON)
 # Roadmap #P2: take QtAddons, QtImaging, QtModuleConfigure and ReaderGUI from the NIGUILib Conan package (conanfile.py
-# option niguilib=True) instead of building the frozen copy in GUI/qt.
-option(IMAGINGSUITE_USE_NIGUILIB "Use the NIGUILib package instead of building GUI/qt" OFF)
+# option niguilib, default); OFF builds the frozen copy in GUI/qt. pyproject.toml sets both OFF for the wheels.
+option(IMAGINGSUITE_USE_NIGUILIB "Use the NIGUILib package instead of building GUI/qt" ON)
 if(IMAGINGSUITE_USE_NIGUILIB AND NOT IMAGINGSUITE_USE_NICORELIB)
   # NIGUILib links the kipl of the NICoreLib package; with core/ a program would load two different kipl
-  message(FATAL_ERROR "IMAGINGSUITE_USE_NIGUILIB needs IMAGINGSUITE_USE_NICORELIB")
+  message(FATAL_ERROR "IMAGINGSUITE_USE_NIGUILIB needs IMAGINGSUITE_USE_NICORELIB; for the in-tree build set both OFF")
 endif()
 
 set(CMAKE_FIND_DEBUG_MODE OFF)

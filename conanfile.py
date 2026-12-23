@@ -11,12 +11,12 @@ from io import StringIO
 
 class MuhrecRecipe(ConanFile):
     settings = "os", "compiler", "build_type", "arch"
-    # nicorelib=True: the core libraries come from the NICoreLib package (roadmap #P1) instead of the frozen
-    # copy in core/; 4.6.1 has the same library code as core/. Packages: conan-config/remotes.json (Cloudsmith).
-    # niguilib=True (needs nicorelib=True): the Qt GUI libraries come from the NIGUILib package (roadmap #P2) instead of
-    # the frozen copy in GUI/qt.
+    # nicorelib=True (default): the core libraries come from the NICoreLib package (roadmap #P1); False builds the
+    # frozen copy in core/, which has the library code of 4.6.1. Packages: conan-config/remotes.json (Cloudsmith).
+    # niguilib=True (default, needs nicorelib=True): the Qt GUI libraries come from the NIGUILib package (roadmap #P2);
+    # False builds the frozen copy in GUI/qt. The in-tree fallback needs both options False.
     options = {"nicorelib": [True, False], "niguilib": [True, False]}
-    default_options = {"*:shared": True, "nicorelib": False, "niguilib": False}
+    default_options = {"*:shared": True, "nicorelib": True, "niguilib": True}
 
     def configure(self):
         # Dependency options as in NICoreLib's conanfile.py, so both builds use the same openblas and armadillo
@@ -64,7 +64,8 @@ class MuhrecRecipe(ConanFile):
         if self.options.niguilib:
             if not self.options.nicorelib:
                 # niguilib links the kipl of the NICoreLib package; with core/ a program would load two different kipl
-                raise ConanInvalidConfiguration('The option niguilib=True needs nicorelib=True')
+                raise ConanInvalidConfiguration('The option niguilib=True (default) needs nicorelib=True; for the in-tree build use '
+                                                '-o "&:nicorelib=False" -o "&:niguilib=False"')
             self.requires("niguilib/[>=4.6 <5]")
 
     def build_requirements(self): # Only used if conanbuild.bat environment is used, such as by "conan build ."
