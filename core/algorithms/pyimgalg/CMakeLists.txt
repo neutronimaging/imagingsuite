@@ -11,19 +11,6 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 find_package(OpenMP)
 
-include_directories(
-    ../../kipl/kipl/include 
-    ../ImagingAlgorithms/include 
-    )
-    
-if (WIN32)
-    include_directories(
-        ../../../core/kipl/kipl/include
-        ../../../core/kipl/kipl/include
-        ../../../core/modules/ModuleConfig/include
-        )
-endif()
-
 set(INC_FILES
   pyBinder.h
   utilities.h
