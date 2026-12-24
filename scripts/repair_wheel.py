@@ -145,6 +145,12 @@ def repair_macos(wheel, dest_dir, delocate_archs):
             f"({', '.join(sorted(n for n, v in needs.items() if v == newest))})",
             flush=True,
         )
+        tag = re.search(r"-macosx_(\d+)_(\d+)_\w+\.whl$", os.path.basename(wheel))
+        if not tag or tuple(map(int, tag.groups())) < newest:
+            sys.exit(
+                f"The tag of {os.path.basename(wheel)} does not match: its binaries need macOS {newest[0]}.{newest[1]} "
+                "(see _PYTHON_HOST_PLATFORM in pyproject.toml)"
+            )
 
         for binary in all_binaries:
             # Fix dependencies

@@ -53,11 +53,12 @@ environment = { PATH = "/opt/rh/gcc-toolset-11/root/usr/bin:/usr/local/bin:$PATH
 manylinux-x86_64-image = "manylinux_2_28"
 repair-wheel-command = "python3 {project}/scripts/repair_wheel.py {wheel} {dest_dir} linux"
 
-# MACOSX_DEPLOYMENT_TARGET sets the platform tag of the wheel (macosx_15_0). It is the minimum macOS of the NICoreLib and
-# NIGUILib binaries (built on macos-15), so the wheels need the same macOS as the applications.
+# macOS 15.0 is the minimum of the NICoreLib and NIGUILib binaries (built on macos-15), so the wheels need the same macOS
+# as the applications. MACOSX_DEPLOYMENT_TARGET is for the compiler; the tag of the wheel (macosx_15_0) comes from
+# _PYTHON_HOST_PLATFORM, which cibuildwheel sets to macosx-11.0-arm64 otherwise. Change both together.
 [tool.cibuildwheel.macos]
 before-build = "pip install conan wheel && conan profile detect --force && conan config install {project}/conan-config && conan install {project} -o \"&:niguilib=False\" --build=missing -of {project}/generators -pr:h {project}/profiles/macos_arm_clang_17_release -pr:b default"
-environment = { BUILD_GUI = "OFF", MACOSX_DEPLOYMENT_TARGET = "15.0" }
+environment = { BUILD_GUI = "OFF", MACOSX_DEPLOYMENT_TARGET = "15.0", _PYTHON_HOST_PLATFORM = "macosx-15.0-arm64" }
 repair-wheel-command = "python3 {project}/scripts/repair_wheel.py {wheel} {dest_dir} macos {delocate_archs}"
 
 [tool.cibuildwheel.windows]
