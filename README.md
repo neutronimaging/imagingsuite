@@ -47,8 +47,9 @@ The options set the CMake options `IMAGINGSUITE_USE_NICORELIB` and `IMAGINGSUITE
 
 - **KipTool and nGITool** take these libraries from the build folder of imagingsuite. The default build no longer puts
   them there as in-tree builds did: build imagingsuite with the fallback options for them.
-- **Python wheels** (`pyproject.toml`) use the NICoreLib package too and bundle its libraries. On Linux and macOS they
-  compile it from the recipe, because the binaries on Cloudsmith need a newer glibc and macOS than the wheels support.
+- **Python wheels** (`pyproject.toml`) use the NICoreLib package too and bundle its libraries. On Linux they
+  compile it from the recipe, because the binaries on Cloudsmith need a newer glibc than the wheels support. The macOS
+  wheels need macOS 15 or newer, as the binaries of NICoreLib and NIGUILib do.
   The sources of the modules `imgalg` and `advfilters` are still in `core/algorithms`.
 - **Changes** to the libraries go to NICoreLib and NIGUILib; CI checks that `core/` and `GUI/qt` stay frozen.
 

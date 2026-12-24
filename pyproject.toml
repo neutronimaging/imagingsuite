@@ -41,10 +41,10 @@ skip = "*-win32 *-manylinux_i686 *-musllinux*"
 test-requires = ["pytest"]
 test-command = "pytest {project}/package/tests -v"
 
-# NICoreLib on Linux and macOS: only its recipe comes from Cloudsmith (conan download --only-recipe, the version range of
-# conanfile.py); conan install then uses ConanCenter alone and compiles what it lacks. The binaries on Cloudsmith, also
-# those of the dependencies (openblas, armadillo, ...), are built on ubuntu-22.04 and macos-15: they need a newer glibc
-# than manylinux_2_28 and macOS 15. Windows uses them.
+# NICoreLib on Linux: only its recipe comes from Cloudsmith (conan download --only-recipe, the version range of
+# conanfile.py); conan install then uses ConanCenter alone and compiles what it lacks. The Linux binaries on Cloudsmith,
+# also those of the dependencies (openblas, armadillo, ...), are built on ubuntu-22.04 and need a newer glibc than
+# manylinux_2_28. macOS and Windows use the binaries (remotes from conan-config).
 [tool.cibuildwheel.linux]
 before-test = "ln -sf {project}/TestData $(dirname {project})/TestData"
 before-all = "yum install -y gcc-toolset-11-gcc gcc-toolset-11-gcc-c++ gcc-toolset-11-binutils patchelf"
@@ -53,9 +53,11 @@ environment = { PATH = "/opt/rh/gcc-toolset-11/root/usr/bin:/usr/local/bin:$PATH
 manylinux-x86_64-image = "manylinux_2_28"
 repair-wheel-command = "python3 {project}/scripts/repair_wheel.py {wheel} {dest_dir} linux"
 
+# MACOSX_DEPLOYMENT_TARGET sets the platform tag of the wheel (macosx_15_0). It is the minimum macOS of the NICoreLib and
+# NIGUILib binaries (built on macos-15), so the wheels need the same macOS as the applications.
 [tool.cibuildwheel.macos]
-before-build = "pip install conan wheel && conan profile detect --force && conan remote add nicorelib-release https://conan.cloudsmith.io/neutronimaging/nicorelib-release/ --force && conan download \"nicorelib/[>=4.6.1 <5]\" --only-recipe -r nicorelib-release && conan install {project} -r conancenter -o \"&:niguilib=False\" --build=missing -of {project}/generators -pr:h {project}/profiles/macos_arm_clang_17_release -pr:b default"
-environment = { BUILD_GUI = "OFF" }
+before-build = "pip install conan wheel && conan profile detect --force && conan config install {project}/conan-config && conan install {project} -o \"&:niguilib=False\" --build=missing -of {project}/generators -pr:h {project}/profiles/macos_arm_clang_17_release -pr:b default"
+environment = { BUILD_GUI = "OFF", MACOSX_DEPLOYMENT_TARGET = "15.0" }
 repair-wheel-command = "python3 {project}/scripts/repair_wheel.py {wheel} {dest_dir} macos {delocate_archs}"
 
 [tool.cibuildwheel.windows]
