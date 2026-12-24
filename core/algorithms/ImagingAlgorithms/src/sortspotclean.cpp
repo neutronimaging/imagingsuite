@@ -9,8 +9,69 @@
 #include <math/linfit.h>
 #include <math/statistics.h>
 #include <morphology/repairhole.h>
-#include <iostream>
+#include <segmentation/thresholds.h>
 
+#include <cmath>
+#include <exception>
+#include <iostream>
+#include <limits>
+#include <mutex>
+
+namespace {
+
+/// Patch size for an image; an image smaller than the patch in one direction is one patch wide there.
+std::vector<size_t> fitPatchSize(const std::vector<size_t> &dims, size_t patchSize)
+{
+    return {std::min(patchSize,dims[0]), std::min(patchSize,dims[1])};
+}
+
+/// Replaces inf and NaN by the largest finite value, as MorphSpotClean does.
+void replaceInfNaN(kipl::base::TImage<float,2> &img)
+{
+    float maxval = -std::numeric_limits<float>::max();
+    std::vector<size_t> badList;
+
+    for (size_t i=0UL; i<img.Size(); ++i)
+    {
+        if (std::isfinite(img[i]))
+            maxval = std::max(maxval,img[i]);
+        else
+            badList.push_back(i);
+    }
+
+    for (const auto &idx : badList)
+        img[idx] = maxval;
+}
+
+/// Keeps the first exception thrown in the tasks of a thread pool. An exception that leaves a task terminates the program.
+class TaskExceptions
+{
+public:
+    template <typename F>
+    void run(F &&f) noexcept
+    {
+        try {
+            f();
+        }
+        catch (...) {
+            std::lock_guard<std::mutex> lock(m_mutex);
+            if (!m_first)
+                m_first = std::current_exception();
+        }
+    }
+
+    /// Call when all tasks are finished
+    void rethrow()
+    {
+        if (m_first)
+            std::rethrow_exception(m_first);
+    }
+private:
+    std::mutex m_mutex;
+    std::exception_ptr m_first;
+};
+
+}
 
 namespace ImagingAlgorithms {
 
@@ -44,6 +105,8 @@ void SortSpotClean::process(kipl::base::TImage<float,2>& image,
     eSortSpotThresholdMethod thresholdMethod,
     kipl::base::eConnectivity dilation)
 {
+    conditionImage(image);
+
     if (m_processPatches)
     {  
         if (m_bUseThreading && m_threadPool!=nullptr) {
@@ -73,28 +136,33 @@ void SortSpotClean::process(kipl::base::TImage<float,3>& image,
     if (m_bUseThreading && m_threadPool!=nullptr) 
     {
         auto pImage  = &image;
+        TaskExceptions exceptions;
+        auto pExceptions = &exceptions;
         msg<<"Processing 3D image in multi-threaded mode with patch-wise processing. Image size: "<<image.Size(0)<<"x"<<image.Size(1)<<"x"<<image.Size(2);
         m_logger.message(msg.str());
         for (size_t z=0; z<image.Size(2); ++z) 
         {
-            m_threadPool->enqueue([this, pImage, threshold, quantile, method, thresholdMethod,dilation, z]() 
+            m_threadPool->enqueue([this, pImage, pExceptions, threshold, quantile, method, thresholdMethod,dilation, z]() 
             {
-                ++m_nCounter;
-                updateStatus(static_cast<float>(m_nCounter)/static_cast<float>(pImage->Size(2)),"SortSpotClean");
-            
-                kipl::base::TImage<float,2> slice = kipl::base::ExtractSlice(*pImage, z, kipl::base::eImagePlanes::ImagePlaneXY);
-                std::ostringstream msg;
-                msg<<"Processing slice "<<z<<" of "<<pImage->Size(2);
-                m_logger.message(msg.str());
-                this->process2D_single(slice, quantile, threshold, method, thresholdMethod, dilation);
+                pExceptions->run([&]()
+                {
+                    ++m_nCounter;
+                    updateStatus(static_cast<float>(m_nCounter)/static_cast<float>(pImage->Size(2)),"SortSpotClean");
                 
-                kipl::base::InsertSlice(slice, *pImage, z, kipl::base::eImagePlanes::ImagePlaneXY);
-                
+                    kipl::base::TImage<float,2> slice = kipl::base::ExtractSlice(*pImage, z, kipl::base::eImagePlanes::ImagePlaneXY);
+                    std::ostringstream msg;
+                    msg<<"Processing slice "<<z<<" of "<<pImage->Size(2);
+                    m_logger.message(msg.str());
+                    this->conditionImage(slice);
+                    this->process2D_single(slice, quantile, threshold, method, thresholdMethod, dilation);
+                    
+                    kipl::base::InsertSlice(slice, *pImage, z, kipl::base::eImagePlanes::ImagePlaneXY);
+                });
             });
         }
 
         m_threadPool->barrier();
-
+        exceptions.rethrow();
     }
     else 
     {
@@ -107,10 +175,20 @@ void SortSpotClean::process(kipl::base::TImage<float,3>& image,
             msg<<"Processing slice "<<z<<" of "<<image.Size(2);
             m_logger.message(msg.str());
             kipl::base::TImage<float,2> slice = kipl::base::ExtractSlice(image, z, kipl::base::eImagePlanes::ImagePlaneXY);
+            conditionImage(slice);
             process2D_single(slice, quantile, threshold, method, thresholdMethod, dilation);
             kipl::base::InsertSlice(slice, image, z, kipl::base::eImagePlanes::ImagePlaneXY);
         }
     }
+}
+
+void SortSpotClean::conditionImage(kipl::base::TImage<float,2>& image) const
+{
+    if (m_bCleanInfNan)
+        replaceInfNaN(image);
+
+    if (m_bClamp)
+        kipl::segmentation::LimitDynamics(image.GetDataPtr(),image.Size(),m_clampLimits[0],m_clampLimits[1],false);
 }
 
 void SortSpotClean::process2D_single(kipl::base::TImage<float,2>& image, 
@@ -122,7 +200,7 @@ void SortSpotClean::process2D_single(kipl::base::TImage<float,2>& image,
 {
     kipl::base::TImage<float,2> result(image.dims());
 
-    kipl::base::ImagePatchExtractor<float,2> extractor(image.dims(), {m_patchSize,m_patchSize}, 2 );
+    kipl::base::ImagePatchExtractor<float,2> extractor(image.dims(), fitPatchSize(image.dims(),m_patchSize), 2 );
 
     auto patches = extractor.getAllSubImages();
 
@@ -149,13 +227,15 @@ void SortSpotClean::process2D_parallel(kipl::base::TImage<float,2>& image,
 {
     kipl::base::TImage<float,2> result(image.dims());
 
-    kipl::base::ImagePatchExtractor<float,2> extractor(image.dims(), {m_patchSize,m_patchSize}, 2 );
+    kipl::base::ImagePatchExtractor<float,2> extractor(image.dims(), fitPatchSize(image.dims(),m_patchSize), 2 );
 
     auto patches = extractor.getAllSubImages();
 
     auto pImage  = &image;
     auto pResult = &result;
     auto pp      = &patches;
+    TaskExceptions exceptions;
+    auto pExceptions = &exceptions;
 
     size_t blockSize = extractor.size() / static_cast<size_t>(m_nNumberOfThreads);
     size_t blockRest = extractor.size() % static_cast<size_t>(m_nNumberOfThreads);
@@ -166,18 +246,22 @@ void SortSpotClean::process2D_parallel(kipl::base::TImage<float,2>& image,
     {
         last = first + blockSize + (i<blockRest ? 1UL : 0UL);
         
-        m_threadPool->enqueue([this, pImage, pResult, pp, threshold, quantile, method, thresholdMethod, dilation, first, last]() 
+        m_threadPool->enqueue([this, pImage, pResult, pp, pExceptions, threshold, quantile, method, thresholdMethod, dilation, first, last]() 
         {
-            for (size_t j=first; j<last; ++j)
+            pExceptions->run([&]()
             {
-                auto patch = (*pp)[j].extract(*pImage);
-                this->findAndCleanSpots(patch, threshold, quantile, method, thresholdMethod, dilation);
-                (*pp)[j].insert(patch,*pResult);
-            }            
+                for (size_t j=first; j<last; ++j)
+                {
+                    auto patch = (*pp)[j].extract(*pImage);
+                    this->findAndCleanSpots(patch, threshold, quantile, method, thresholdMethod, dilation);
+                    (*pp)[j].insert(patch,*pResult);
+                }
+            });
         });
         first = last;
     }
     m_threadPool->barrier();
+    exceptions.rethrow();
     image = result;
 }
 
@@ -198,7 +282,7 @@ void SortSpotClean::findAndCleanSpots(kipl::base::TImage<float,2>& image,
         spotPositions = kipl::algorithms::dilate_points(spotPositions, image.dims(), dilation);
     }
 
-    kipl::morphology::RepairHoles(image, spotPositions, kipl::base::eConnectivity::conn8);
+    kipl::morphology::RepairHoles(image, spotPositions, m_connectivity);
     // m_mask = createSpotMask(image, spotPositions);
 }
 
@@ -227,7 +311,8 @@ std::vector<size_t> SortSpotClean::findSpots(kipl::base::TImage<float,2>& image,
 
         break;
     case eSortSpotQuantile::DarkSpots:
-        // already sorted in ascending order
+        // sorted in ascending order: the darkest pixels are the candidates, the fit uses the rest
+        startIdx = static_cast<size_t>(static_cast<float>(image.Size()) * (1.0f - quantile));
         break;
     case eSortSpotQuantile::Both:
         startIdx = static_cast<size_t>(static_cast<float>(image.Size()) * 0.5f * (1.0f - quantile));

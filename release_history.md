@@ -21,6 +21,8 @@ separate core and GUI libraries [NICoreLib](https://github.com/neutronimaging/NI
    two rows and columns for a 5x5 filter.
 2. Windows installer: wrong path for the start menu shortcut.
 3. Linux installer: failed on accounts without the folder `~/.local/share/applications`.
+4. File conversion dialog: every image combination method selected its neighbour in the list, e.g. Average gave Sum. The
+   preselected Weighted Average gave Median; choose Median to get the same result as before.
 
 ### Changed requirements
 1. Mac: Apple silicon only, Intel Macs are no longer supported (issue 848). The Python wheels need macOS 15.
@@ -40,12 +42,8 @@ separate core and GUI libraries [NICoreLib](https://github.com/neutronimaging/NI
    installation on Windows, Linux and macOS.
 
 ### Known problems
-1. Issue 854: MuhRec crashes with SortSpotClean when the number of slices leaves a last block of fewer than 32 rows.
-2. SortSpotClean ignores the settings for patch size, connectivity, clamping and removal of inf and NaN.
-3. Issue 822: FullLogNorm crashes without dose correction (reported for 4.5.1).
-4. FullLogNorm dialog: the image combination methods Min and Max select MAD Weighted average and Min.
-5. File conversion dialog: every image combination method selects its neighbour, e.g. Average gives Sum and Weighted
-   Average gives Median.
+1. Issue 822: FullLogNorm crashes without dose correction (reported for 4.5.1).
+
 ## Release note MuhRec 4.0.1 - September 2018
 Bug fix release.
 

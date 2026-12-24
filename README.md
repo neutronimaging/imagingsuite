@@ -23,7 +23,7 @@ The project has a [public webpage](https://neutronimaging.github.io/) where you 
 
 ## Core and GUI libraries from Conan packages
 
-The build takes the core libraries from [NICoreLib](https://github.com/neutronimaging/NICoreLib) (`nicorelib/[>=4.6.1 <5]`)
+The build takes the core libraries from [NICoreLib](https://github.com/neutronimaging/NICoreLib) (`nicorelib/[>=4.6.3 <5]`)
 and the Qt GUI libraries from [NIGUILib](https://github.com/neutronimaging/NIGUILib) (`niguilib/[>=4.6 <5]`) as Conan
 packages (roadmap #P1, #P2). The packages are on Cloudsmith; add its remotes once:
 
@@ -35,7 +35,7 @@ conan build . --profile:all profiles/<profile> --build=missing
 NIGUILib needs the Qt version it was built with (6.10.3); CMake stops with another one. `testQtAddons` and the GUI demo
 programs are in NIGUILib, the unit tests of the core libraries in NICoreLib.
 
-**Fallback, until one release has shipped with the packages:** build the frozen copies in `core/` (NICoreLib 4.6.1) and
+**Fallback, until one release has shipped with the packages:** build the frozen copies in `core/` (NICoreLib 4.6.3) and
 `GUI/qt` instead. Use the same options for `conan install` and `conan build`:
 
 ```bash

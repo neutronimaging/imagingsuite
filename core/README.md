@@ -8,7 +8,7 @@ it is removed after one release with the package. The Python modules `imgalg` an
 `package/bindings/`.
 
 `core/` currently matches NICoreLib master `a4c2f57` (in `core/NICORELIB_REF`), whose library sources are those of
-**4.6.2** and 4.6.1; the commits since only change tests and documentation.
+**4.6.3** (to be released before this is merged).
 
 - Fix or change library code in NICoreLib first.
 - After the NICoreLib pull request is merged, port it here: copy the changed files from NICoreLib and set
