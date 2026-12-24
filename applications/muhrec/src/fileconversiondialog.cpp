@@ -311,7 +311,9 @@ int FileConversionDialog::ConvertImages()
                    ++it;
                 }
 
-                img=avgimg(img3d,static_cast<ImagingAlgorithms::eAverageImageMethod>(ui->comboAverageMethod->currentIndex()));
+                // The list starts with Sum, it has no entry for SelectSingle
+                const int method = ui->comboAverageMethod->currentIndex() + static_cast<int>(ImagingAlgorithms::eAverageImageMethod::Sum);
+                img=avgimg(img3d,static_cast<ImagingAlgorithms::eAverageImageMethod>(method));
             }
             else
             {

@@ -17,7 +17,6 @@
 
 SortSpotCleanModule::SortSpotCleanModule(kipl::interactors::InteractionBase *interactor) :
     PreprocModuleBase("SortSpotCleanModule",interactor),
-    m_cleaner(true,32,true,interactor),
     m_fThreshold(0.95f),
     m_fQuantile(0.95f),
     m_nPatchSize(32),
@@ -48,6 +47,17 @@ SortSpotCleanModule::SortSpotCleanModule(kipl::interactors::InteractionBase *int
                                        1,
                                        "no pages",
                                        "10.5281/zenodo.1117850"));
+
+    setupCleaner();
+}
+
+void SortSpotCleanModule::setupCleaner()
+{
+    // The patch size can only be set when the cleaner is created
+    m_cleaner = std::make_unique<ImagingAlgorithms::SortSpotClean>(true,m_nPatchSize,true,m_Interactor);
+    m_cleaner->setConnectivity(m_eConnectivity);
+    m_cleaner->setCleanInfNan(m_bRemoveInfNaN);
+    m_cleaner->setLimits(m_bClampData,m_fMinLevel,m_fMaxLevel);
 }
 
 SortSpotCleanModule::~SortSpotCleanModule()
@@ -74,6 +84,8 @@ int SortSpotCleanModule::Configure(ReconConfig config, std::map<std::string, std
         m_bClampData      = kipl::strings::string2bool(GetStringParameter(parameters,"clampdata"));
         m_fMinLevel       = GetFloatParameter(parameters,"minlevel");
         m_fMaxLevel       = GetFloatParameter(parameters,"maxlevel");
+
+        setupCleaner();
     }
     catch (ImagingException &e) {
         msg<<"Imaging exception: Failed to get parameters: "<<e.what();
@@ -141,7 +153,7 @@ int SortSpotCleanModule::ProcessCore(kipl::base::TImage<float,3> & img, std::map
     std::ostringstream msg;
 
     try {
-        m_cleaner.process(img,m_fQuantile,m_fThreshold,m_eQuantileMethod,m_eThresholdMethod,m_eDilation);
+        m_cleaner->process(img,m_fQuantile,m_fThreshold,m_eQuantileMethod,m_eThresholdMethod,m_eDilation);
     }
     catch (ImagingException & e) {
         msg.str("");
@@ -171,7 +183,7 @@ int SortSpotCleanModule::ProcessCore(kipl::base::TImage<float,2> & img, std::map
     std::ostringstream msg;
 
     try {
-        m_cleaner.process(img,m_fQuantile,m_fThreshold,m_eQuantileMethod,m_eThresholdMethod,m_eDilation);
+        m_cleaner->process(img,m_fQuantile,m_fThreshold,m_eQuantileMethod,m_eThresholdMethod,m_eDilation);
     }
     catch (ImagingException & e) {
         msg.str("");
