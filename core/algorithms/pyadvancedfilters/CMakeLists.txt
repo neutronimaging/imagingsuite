@@ -8,17 +8,6 @@ set(CMAKE_INCLUDE_CURRENT_DIR ON)
 
 find_package(OpenMP)
 
-include_directories(
-    ../../kipl/kipl/include
-    )
-
-if (WIN32)
-    include_directories(
-        ../../../core/kipl/kipl/include
-        ../../../core/modules/ModuleConfig/include
-        )
-endif()
-
 
 set(SRC_FILES 
     advancedfilters.cpp

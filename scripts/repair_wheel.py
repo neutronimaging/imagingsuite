@@ -18,15 +18,28 @@ import zipfile
 
 
 def find_conan_lib_dirs(patterns):
-    """Find all directories in the Conan cache containing files matching the given glob patterns."""
-    conan_home = pathlib.Path(os.path.expanduser("~/.conan2/p"))
+    """Directories with files matching the patterns in the Conan packages this wheel was built with.
+
+    The package folders come from the CMakeDeps files that "conan install" (before-build in pyproject.toml) writes to
+    <project>/generators. The Conan cache itself can hold several versions or builds of a library."""
+    generators = pathlib.Path(__file__).resolve().parent.parent / "generators"
+    folders = set()
+    for data in generators.glob("*-data.cmake"):
+        folders.update(re.findall(r'set\(\w+_PACKAGE_FOLDER_\w+ "([^"]+)"\)', data.read_text()))
+    if not folders:
+        sys.exit(f"No Conan packages found in {generators}: run conan install first (see pyproject.toml)")
     dirs = set()
-    if conan_home.exists():
+    for folder in folders:
         for pattern in patterns:
-            for f in conan_home.rglob(pattern):
-                if f.is_file():
-                    dirs.add(str(f.parent))
-    return dirs
+            dirs.update(str(f.parent) for f in pathlib.Path(folder).rglob(pattern) if f.is_file())
+    return sorted(dirs)
+
+
+def minimum_macos(binary):
+    """Minimum macOS version of a binary as a tuple, e.g. (13, 0)."""
+    out = subprocess.run(["otool", "-l", binary], capture_output=True, text=True).stdout
+    versions = re.findall(r"(?:minos|LC_VERSION_MIN_MACOSX\n\s+cmdsize \d+\n\s+version) (\d+)\.(\d+)", out)
+    return max((tuple(map(int, v)) for v in versions), default=(0, 0))
 
 
 def repair_linux(wheel, dest_dir):
@@ -116,7 +129,7 @@ def repair_macos(wheel, dest_dir, delocate_archs):
                     print(f"  Bundled: {basename}", flush=True)
                     to_process.append(dest_path)
                 else:
-                    print(f"  WARNING: Could not find {basename}", flush=True)
+                    sys.exit(f"Could not find {basename} (needed by {os.path.basename(binary)})")
 
         # Fix install names: @rpath/X.dylib -> @loader_path/X.dylib
         all_binaries = [
@@ -124,6 +137,20 @@ def repair_macos(wheel, dest_dir, delocate_archs):
             for f in os.listdir(pkg_dir)
             if f.endswith(".so") or f.endswith(".dylib") or ".cpython-" in f
         ]
+
+        needs = {os.path.basename(b): minimum_macos(b) for b in all_binaries}
+        newest = max(needs.values())
+        print(
+            f"Minimum macOS of the bundled binaries: {newest[0]}.{newest[1]} "
+            f"({', '.join(sorted(n for n, v in needs.items() if v == newest))})",
+            flush=True,
+        )
+        tag = re.search(r"-macosx_(\d+)_(\d+)_\w+\.whl$", os.path.basename(wheel))
+        if not tag or tuple(map(int, tag.groups())) < newest:
+            sys.exit(
+                f"The tag of {os.path.basename(wheel)} does not match: its binaries need macOS {newest[0]}.{newest[1]} "
+                "(see _PYTHON_HOST_PLATFORM in pyproject.toml)"
+            )
 
         for binary in all_binaries:
             # Fix dependencies
@@ -188,7 +215,7 @@ def repair_macos(wheel, dest_dir, delocate_archs):
 
 
 def repair_windows(wheel, dest_dir):
-    dll_dirs = find_conan_lib_dirs(["*.dll"])
+    dll_dirs = set(find_conan_lib_dirs(["*.dll"]))
 
     # Also extract the wheel so delvewheel can find our project DLLs
     # (kipl.dll etc.) that are already in the wheel

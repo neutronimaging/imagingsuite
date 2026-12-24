@@ -3,8 +3,9 @@ Core components that are common among the applications in the imaging suite.
 ## Frozen: library changes go to NICoreLib
 
 The core libraries are developed in [NICoreLib](https://github.com/neutronimaging/NICoreLib). imagingsuite
-takes them from its Conan package (roadmap #P1, see the main README). `core/` is a frozen copy, built as a fallback and
-for the Python wheels; it is removed after one release with the package, once the wheels use it too.
+takes them from its Conan package (roadmap #P1, see the main README). `core/` is a frozen copy, built as a fallback;
+it is removed after one release with the package. The sources of the Python modules `imgalg` and `advfilters`
+(`algorithms/pyimgalg`, `algorithms/pyadvancedfilters`) are always built from here and need a new place first.
 
 `core/` currently matches NICoreLib master `a4c2f57` (in `core/NICORELIB_REF`), whose library sources are those of
 **4.6.2** and 4.6.1; the commits since only change tests and documentation.
