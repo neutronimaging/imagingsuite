@@ -21,35 +21,37 @@ The project has a [public webpage](https://neutronimaging.github.io/) where you 
 
 
 
-## Core libraries from NICoreLib
+## Core and GUI libraries from Conan packages
 
-`core/` is a frozen copy of [NICoreLib](https://github.com/neutronimaging/NICoreLib) 4.6.1 (CI check
-`core-matches-nicorelib`). The build can take the core libraries from the NICoreLib Conan package instead
-(roadmap #P1); the default still builds `core/`:
+The build takes the core libraries from [NICoreLib](https://github.com/neutronimaging/NICoreLib) (`nicorelib/[>=4.6.1 <5]`)
+and the Qt GUI libraries from [NIGUILib](https://github.com/neutronimaging/NIGUILib) (`niguilib/[>=4.6 <5]`) as Conan
+packages (roadmap #P1, #P2). The packages are on Cloudsmith; add its remotes once:
 
 ```bash
-conan config install conan-config        # adds the Cloudsmith remotes nicorelib-release and nicorelib-devel
-conan build . --profile:all profiles/<profile> -o "&:nicorelib=True" --build=missing
+conan config install conan-config        # replaces the list of Conan remotes with conan-config/remotes.json
+conan build . --profile:all profiles/<profile> --build=missing
 ```
 
-`-o "&:nicorelib=True"` requires `nicorelib/[>=4.6.1 <5]` and sets the CMake option `IMAGINGSUITE_USE_NICORELIB`.
-The range takes NICoreLib releases only (`nicorelib-release`). To build against a NICoreLib development version
-(`nicorelib-devel`, built from NICoreLib's master) add `-cc core.version_ranges:resolve_prereleases=True --update`;
-to build against a local NICoreLib checkout, register it with a release version above the latest release, e.g.
+NIGUILib needs the Qt version it was built with (6.10.3); CMake stops with another one. `testQtAddons` and the GUI demo
+programs are in NIGUILib, the unit tests of the core libraries in NICoreLib.
+
+**Fallback, until one release has shipped with the packages:** build the frozen copies in `core/` (NICoreLib 4.6.1) and
+`GUI/qt` instead. Use the same options for `conan install` and `conan build`:
+
+```bash
+conan build . --profile:all profiles/<profile> -o "&:nicorelib=False" -o "&:niguilib=False" --build=missing
+```
+
+`niguilib=True` needs `nicorelib=True`, so `nicorelib=False` alone is an error; `niguilib=False` alone builds only `GUI/qt`.
+The options set the CMake options `IMAGINGSUITE_USE_NICORELIB` and `IMAGINGSUITE_USE_NIGUILIB`.
+
+- **KipTool and nGITool** take these libraries from the build folder of imagingsuite. The default build no longer puts
+  them there as in-tree builds did: build imagingsuite with the fallback options for them.
+- **Python wheels** (`pyproject.toml`) still build `core/`.
+- **Changes** to the libraries go to NICoreLib and NIGUILib; CI checks that `core/` and `GUI/qt` stay frozen.
+
+The version ranges take releases only (`nicorelib-release`, `niguilib-release`). To build against the development versions
+(`nicorelib-devel`, `niguilib-devel`) add `-cc core.version_ranges:resolve_prereleases=True --update`; to build against a
+local checkout, register it with a release version above the latest release, e.g.
 `conan editable add <NICoreLib> --version 4.6.3` (with its own development version the range does not pick it).
-CI builds both variants (`Build-multi-OS.yml`, `core: in-tree` and `core: nicorelib`).
-
-## Qt GUI libraries from NIGUILib
-
-`GUI/qt` is frozen: changes to `QtAddons`, `QtImaging`, `QtModuleConfigure` and `ReaderGUI` go to
-[NIGUILib](https://github.com/neutronimaging/NIGUILib). The build can take them from the NIGUILib Conan package
-(roadmap #P2), together with the NICoreLib package; the default still builds `GUI/qt`:
-
-```bash
-conan config install conan-config
-conan build . --profile:all profiles/<profile> -o "&:nicorelib=True" -o "&:niguilib=True" --build=missing
-```
-
-`-o "&:niguilib=True"` requires `niguilib/[>=4.6 <5]`, sets the CMake option `IMAGINGSUITE_USE_NIGUILIB` and needs the Qt
-version the package was built with (6.10.3); CMake stops with another one. `testQtAddons` and the GUI demo programs are
-then not built here: they are in NIGUILib. CI: `core: niguilib`.
+CI builds the default and both fallbacks (`Build-multi-OS.yml`, `core: niguilib`, `nicorelib` and `in-tree`).

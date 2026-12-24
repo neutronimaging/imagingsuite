@@ -33,9 +33,9 @@ jobs:
       # To add more build types (Release, Debug, RelWithDebInfo, etc.) customize the list.
       matrix:
         include:
-        # core: in-tree builds the frozen copy in core/ (default); nicorelib takes the core libraries from the
-        # NICoreLib Conan package (roadmap #P1, conanfile.py option nicorelib) and runs the same tests and baselines;
-        # niguilib also takes the Qt GUI libraries from the NIGUILib package instead of GUI/qt (roadmap #P2).
+        # core: niguilib takes the core libraries from the NICoreLib and the Qt GUI libraries from the NIGUILib Conan
+        # package (the default, roadmap #P1 and #P2); its installers and artifacts have no suffix. The fallbacks run the
+        # same tests and baselines: nicorelib builds the frozen copy in GUI/qt, in-tree also the one in core/.
           - os: windows-2025
             c_compiler: cl
             cpp_compiler: cl
@@ -195,11 +195,11 @@ jobs:
         # NICoreLib package: the range nicorelib/[>=4.6.1 <5] takes releases only (nicorelib-release,
         # conan-config/remotes.json); the development versions on nicorelib-devel need resolve_prereleases
         if [ "${{ matrix.core }}" == "nicorelib" ]; then
-          echo "CONAN_CORE_ARGS=-o &:nicorelib=True" >> "$GITHUB_ENV"
+          echo "CONAN_CORE_ARGS=-o &:nicorelib=True -o &:niguilib=False" >> "$GITHUB_ENV"
         elif [ "${{ matrix.core }}" == "niguilib" ]; then
           echo "CONAN_CORE_ARGS=-o &:nicorelib=True -o &:niguilib=True" >> "$GITHUB_ENV"
         else
-          echo "CONAN_CORE_ARGS=" >> "$GITHUB_ENV"
+          echo "CONAN_CORE_ARGS=-o &:nicorelib=False -o &:niguilib=False" >> "$GITHUB_ENV"
         fi
 
     # Dependencies are installed (and built from source where conancenter has no binary) in a
@@ -267,7 +267,7 @@ jobs:
       if: steps.tests.outcome == 'failure'
       uses: actions/upload-artifact@master
       with:
-        name: ${{runner.os}}-${{runner.arch}}-test-results${{ matrix.core != 'in-tree' && format('-{0}', matrix.core) || '' }}
+        name: ${{runner.os}}-${{runner.arch}}-test-results${{ matrix.core != 'niguilib' && format('-{0}', matrix.core) || '' }}
         path: ${{ matrix.build_root }}/Testing
 
     # Regression baseline (roadmap #P0): a MuhRec reconstruction of TestData compared with a reference volume
@@ -292,7 +292,7 @@ jobs:
       if: always() && steps.baseline.outcome == 'failure'
       uses: actions/upload-artifact@master
       with:
-        name: ${{runner.os}}-${{runner.arch}}-baseline${{ matrix.core != 'in-tree' && format('-{0}', matrix.core) || '' }}
+        name: ${{runner.os}}-${{runner.arch}}-baseline${{ matrix.core != 'niguilib' && format('-{0}', matrix.core) || '' }}
         path: ${{ runner.temp }}/baseline
 
     # Configuration files saved by MuhRec 4.2 and later must keep loading (roadmap #P0; testing/baselines/README.md).
@@ -314,7 +314,7 @@ jobs:
       if: always() && steps.savedconfigs.outcome == 'failure'
       uses: actions/upload-artifact@master
       with:
-        name: ${{runner.os}}-${{runner.arch}}-savedconfigs${{ matrix.core != 'in-tree' && format('-{0}', matrix.core) || '' }}
+        name: ${{runner.os}}-${{runner.arch}}-savedconfigs${{ matrix.core != 'niguilib' && format('-{0}', matrix.core) || '' }}
         path: ${{ runner.temp }}/savedconfigs
 
     - name: Prepare creation of installer
@@ -347,7 +347,7 @@ jobs:
     - name: Upload installers
       uses: actions/upload-artifact@master
       with:
-        name: MuhRec-installer-${{runner.os}}-${{runner.arch}}${{ matrix.core != 'in-tree' && format('-{0}', matrix.core) || '' }}
+        name: MuhRec-installer-${{runner.os}}-${{runner.arch}}${{ matrix.core != 'niguilib' && format('-{0}', matrix.core) || '' }}
         path: imagingsuite/QtInstaller/*MuhRec_Installer*
 
     # Installer smoke test (roadmap #P0): install without a GUI, then run the MuhRec baseline with the installed
@@ -381,14 +381,14 @@ jobs:
       if: always() && steps.smoke.outcome == 'failure'
       uses: actions/upload-artifact@master
       with:
-        name: ${{runner.os}}-${{runner.arch}}-installer-smoke-test${{ matrix.core != 'in-tree' && format('-{0}', matrix.core) || '' }}
+        name: ${{runner.os}}-${{runner.arch}}-installer-smoke-test${{ matrix.core != 'niguilib' && format('-{0}', matrix.core) || '' }}
         path: ${{ runner.temp }}/smoke
 
     - name: Save build artifact Windows
       if: ${{ runner.os == 'Windows' }}
       uses: actions/upload-artifact@master
       with:
-        name: MuhRec-${{runner.os}}-${{runner.arch}}${{ matrix.core != 'in-tree' && format('-{0}', matrix.core) || '' }}
+        name: MuhRec-${{runner.os}}-${{runner.arch}}${{ matrix.core != 'niguilib' && format('-{0}', matrix.core) || '' }}
         path: |
           ${{ matrix.build_root }}/bin/Release/*
           !${{ matrix.build_root }}/bin/Release/t*.exe
@@ -398,7 +398,7 @@ jobs:
       if: ${{ runner.os == 'Linux' }}
       uses: actions/upload-artifact@master
       with:
-        name: MuhRec-${{runner.os}}-${{runner.arch}}${{ matrix.core != 'in-tree' && format('-{0}', matrix.core) || '' }}
+        name: MuhRec-${{runner.os}}-${{runner.arch}}${{ matrix.core != 'niguilib' && format('-{0}', matrix.core) || '' }}
         path: |
           ${{ matrix.build_root }}/bin/*
           !${{ matrix.build_root }}/bin/t*
@@ -410,6 +410,6 @@ jobs:
       if: ${{ runner.os == 'macOS' }}
       uses: actions/upload-artifact@master
       with:
-        name: MuhRec-${{runner.os}}-${{runner.arch}}${{ matrix.core != 'in-tree' && format('-{0}', matrix.core) || '' }}
+        name: MuhRec-${{runner.os}}-${{runner.arch}}${{ matrix.core != 'niguilib' && format('-{0}', matrix.core) || '' }}
         path: |
           ${{ matrix.build_root }}/*.app/*
