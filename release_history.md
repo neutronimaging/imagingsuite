@@ -2,6 +2,8 @@
 Releases 4.1 to 4.5.1 are described on https://github.com/neutronimaging/imagingsuite/releases.
 
 ## Release note MuhRec 4.6.0 - draft
+**Note:** This release is part of the ongoing restructuring of the build system. It will be followed up soon.
+
 The main additions are a new spot cleaning module and a more robust way to combine images. MuhRec now builds on the
 separate core and GUI libraries [NICoreLib](https://github.com/neutronimaging/NICoreLib) and
 [NIGUILib](https://github.com/neutronimaging/NIGUILib).
