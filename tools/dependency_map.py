@@ -4,9 +4,9 @@
 Reads the link graph that CMake writes with ``cmake --graphviz=<file>`` and scans the sources for ``#include``
 lines, assigns every target to a layer by its folder and lists the dependencies that point upwards.
 
-Layers, lowest first: core/kipl, core/algorithms, core/modules, GUI, frameworks, applications. A dependency of a
-target on a target in a higher layer is "upwards"; packages must not have those (a lower package cannot depend on a
-higher one).
+Layers, lowest first: core/kipl, core/algorithms, core/modules, GUI, frameworks, applications, Python modules
+(package/bindings). A dependency of a target on a target in a higher layer is "upwards"; packages must not have those
+(a lower package cannot depend on a higher one).
 
 usage: dependency_map.py <deps.dot> <imagingsuite source folder> [--markdown out.md]
 """
@@ -23,6 +23,7 @@ LAYERS = [  # (rank, name, folder prefix)
     (3, "GUI", "GUI/"),
     (4, "frameworks", "frameworks/"),
     (5, "applications", "applications/"),
+    (6, "Python modules", "package/bindings/"),
 ]
 SOURCE_EXT = (".h", ".hpp", ".hxx", ".cpp", ".cxx", ".cc", ".c", ".mm")
 DECL = re.compile(r"^\s*(?:add_library|add_executable|qt_add_executable|qt6_add_executable|pybind11_add_module)"

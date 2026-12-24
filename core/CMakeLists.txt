@@ -11,11 +11,9 @@ find_package(Python3 COMPONENTS Interpreter)
 set(CMAKE_INSTALL_RPATH_USE_LINK_PATH TRUE)
 
 add_subdirectory(algorithms/ImagingAlgorithms)
-add_subdirectory(algorithms/pyimgalg)
 add_subdirectory(modules/pyimgio)
 add_subdirectory(kipl/kipl)
 add_subdirectory(algorithms/AdvancedFilters)
-add_subdirectory(algorithms/pyadvancedfilters)
 
 if(NOT APPLE)
   set(CMAKE_INSTALL_RPATH $ORIGIN)

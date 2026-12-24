@@ -332,6 +332,6 @@ endif()
 
 # Binder modules
 add_subdirectory(frameworks/tomography/pyMuhRec)
-add_subdirectory(core/algorithms/pyimgalg)
-add_subdirectory(core/algorithms/pyadvancedfilters)
+add_subdirectory(package/bindings/pyimgalg)
+add_subdirectory(package/bindings/pyadvancedfilters)
 

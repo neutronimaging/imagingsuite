@@ -1,4 +1,4 @@
-#include "../AdvancedFilters/advancedfilters.h"
+#include <advancedfilters.h>
 
 #include <pybind11/pybind11.h>
 #include <pybind11/numpy.h>

@@ -1,8 +1,8 @@
 //<LICENSE>
-#include "../include/ImagingAlgorithms_global.h"
+#include <ImagingAlgorithms_global.h>
 
-#include "../include/projectionfilter.h"
-#include "../include/ImagingException.h"
+#include <projectionfilter.h>
+#include <ImagingException.h>
 //#include <ReconHelpers.h>
 
 //#include <ParameterHandling.h>
