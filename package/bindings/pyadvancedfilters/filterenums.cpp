@@ -1,6 +1,6 @@
 //<LICENCE>
 
-#include "../AdvancedFilters/filterenums.h"
+#include <filterenums.h>
 
 #include <pybind11/pybind11.h>
 #include <pybind11/numpy.h>

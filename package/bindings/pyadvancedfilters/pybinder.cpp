@@ -4,7 +4,7 @@
 #include <pybind11/numpy.h>
 #include <pybind11/stl.h>
 
-#include "../AdvancedFilters/advancedfilterexception.h"
+#include <advancedfilterexception.h>
 
 namespace py = pybind11;
 

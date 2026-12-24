@@ -15,9 +15,7 @@ find_package(Python3 COMPONENTS Interpreter)
 
 add_subdirectory(../kipl/kipl)
 add_subdirectory(ImagingAlgorithms)
-add_subdirectory(pyimgalg)
 add_subdirectory(AdvancedFilters)
-add_subdirectory(pyadvancedfilters)
 
 # turn on testing
 # enable_testing()
