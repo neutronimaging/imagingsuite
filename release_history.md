@@ -1,4 +1,49 @@
 # Release history
+Releases 4.1 to 4.5.1 are described on https://github.com/neutronimaging/imagingsuite/releases.
+
+## Release note MuhRec 4.6.0 - draft
+The main additions are a new spot cleaning module and a more robust way to combine images. MuhRec now builds on the
+separate core and GUI libraries [NICoreLib](https://github.com/neutronimaging/NICoreLib) and
+[NIGUILib](https://github.com/neutronimaging/NIGUILib).
+
+### New features
+1. New preprocessing module SortSpotClean with configuration dialog. It finds spots from the sorted gray values of small
+   image patches, with a threshold relative to the noise or absolute, and can dilate the detected spots.
+   Also available in Python (`SortSpotClean`).
+2. New image combination method "MAD Weighted average", which uses the median absolute deviation for the weights.
+3. The installers can run without a graphical user interface (`install` on the command line), and MuhRec can reconstruct
+   on macOS without a display (`QT_QPA_PLATFORM=offscreen`).
+
+### Fixed issues
+1. The median filter read outside the image at the right and bottom edges. Results change slightly there: in the last
+   two rows and columns for a 5x5 filter.
+2. Windows installer: wrong path for the start menu shortcut.
+3. Linux installer: failed on accounts without the folder `~/.local/share/applications`.
+
+### Changed requirements
+1. Mac: Apple silicon only, Intel Macs are no longer supported (issue 848). The Python wheels need macOS 15.
+2. Python wheels: Python 3.10 to 3.13. On Linux they need glibc 2.28 or newer.
+3. Built with Qt 6.10.3 and, on Windows, Visual Studio 2026.
+
+### Changes for Python scripts
+1. `AverageImage.eAverageMethod` is now `AverageImage.eAverageImageMethod`, and the values lost the prefix `Image`:
+   `ImageSum` is now `Sum`, `ImageWeightedAverage` is now `WeightedAverage`, and so on.
+2. `import pymuhrec` no longer changes the working directory.
+3. The version of the package is now that of the release (it was 0.0.1).
+
+### Repository
+1. The core and GUI libraries come from the Conan packages of NICoreLib and NIGUILib. The copies in `core/` and `GUI/qt`
+   are a fallback for this release and will be removed afterwards (see README.md).
+2. Every change is checked with a reference reconstruction, saved configurations since MuhRec 4.2 and a test
+   installation on Windows, Linux and macOS.
+
+### Known problems
+1. Issue 854: MuhRec crashes with SortSpotClean when the number of slices leaves a last block of fewer than 32 rows.
+2. SortSpotClean ignores the settings for patch size, connectivity, clamping and removal of inf and NaN.
+3. Issue 822: FullLogNorm crashes without dose correction (reported for 4.5.1).
+4. FullLogNorm dialog: the image combination methods Min and Max select MAD Weighted average and Min.
+5. File conversion dialog: every image combination method selects its neighbour, e.g. Average gives Sum and Weighted
+   Average gives Median.
 ## Release note MuhRec 4.0.1 - September 2018
 Bug fix release.
 

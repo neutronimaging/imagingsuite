@@ -58,4 +58,10 @@ for lib in kipl ModuleConfig ReaderConfig ImagingAlgorithms AdvancedFilters Imag
     echo "  $lib: ${found:-not found}"
 done
 
+# macOS: the oldest macOS the installation runs on (for the release notes)
+if [ "$(uname -s)" = Darwin ]; then
+    echo "Minimum macOS per number of installed binaries:"
+    find "$target" -type f \( -name '*.dylib' -o -perm -u+x \) -exec otool -l {} \; 2> /dev/null | awk '$1 == "minos" {print $2}' | sort -V | uniq -c
+fi
+
 bash "$here/run_muhrec_baseline.sh" "$program" "$testdata" "$work"

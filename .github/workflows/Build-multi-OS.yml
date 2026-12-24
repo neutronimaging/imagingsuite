@@ -17,6 +17,8 @@ on:
   push:
     branches:
       - 'master'
+    tags: # release builds: the version of the programs comes from the tag
+      - 'v*'
 
 jobs:
   build:

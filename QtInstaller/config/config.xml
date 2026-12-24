@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Installer>
     <Name>MuhRec</Name>
-    <Version>4.5.0</Version>
+    <Version>4.6.0</Version>
     <Title>MuhRec Installer</Title>
     <Publisher>PSI</Publisher>
     <InstallerWindowIcon>muh4_download.png</InstallerWindowIcon>

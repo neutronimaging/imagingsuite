@@ -8,7 +8,9 @@ cmake_minimum_required(VERSION 3.30)
 #   OUTPUT_STRIP_TRAILING_WHITESPACE
 # )
 
-project(imagingsuite VERSION 4.3 LANGUAGES CXX)
+# Release version, for the macOS bundles; also in QtInstaller/config/config.xml and QtInstaller/packages/core/meta/package.xml.
+# The programs and the Python wheels take their version from the git tag.
+project(imagingsuite VERSION 4.6.0 LANGUAGES CXX)
 
 option(BUILD_GUI "Build Qt GUI applications and unit tests" ON)
 # Off by default: the installer steps package every program in the build folder

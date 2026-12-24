@@ -8,6 +8,8 @@ on:
   push:
     branches:
       - 'master'
+    tags: # release builds: the version of the wheels comes from the tag
+      - 'v*'
 
 jobs:
   build_wheels:
