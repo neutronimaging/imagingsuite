@@ -48,6 +48,7 @@ separate core and GUI libraries [NICoreLib](https://github.com/neutronimaging/NI
 
 ### Known problems
 1. Issue 822: FullLogNorm crashes without dose correction (reported for 4.5.1).
+2. Issue 819: the weighted average is sometimes unreliable.
 
 ## Release note MuhRec 4.0.1 - September 2018
 Bug fix release.
