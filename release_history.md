@@ -24,6 +24,11 @@ separate core and GUI libraries [NICoreLib](https://github.com/neutronimaging/NI
 4. File conversion dialog: every image combination method selected its neighbour in the list, e.g. Average gave Sum. The
    preselected Weighted Average gave Median; choose Median to get the same result as before.
 
+### Changed defaults
+1. MorphSpotClean: a newly added module detects dark spots; it was peaks. Saved configurations keep their setting.
+2. File conversion dialog: the spot cleaning fills the detected spots from their neighborhood; before, it replaced them
+   by the morphologically filtered image.
+
 ### Changed requirements
 1. Mac: Apple silicon only, Intel Macs are no longer supported (issue 848). The Python wheels need macOS 15.
 2. Python wheels: Python 3.10 to 3.13. On Linux they need glibc 2.28 or newer.
