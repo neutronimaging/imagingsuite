@@ -72,6 +72,9 @@ public:
     bool isThreaded();
     int  numberOfThreads();
 private:
+    /// Replaces inf and NaN and limits the values, if activated. Done before the spots are detected.
+    void conditionImage(kipl::base::TImage<float,2>& image) const;
+
     void process2D_single(kipl::base::TImage<float,2>& image, 
         float quantile, 
         float threshold, 

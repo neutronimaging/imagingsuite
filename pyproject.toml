@@ -48,7 +48,7 @@ test-command = "pytest {project}/package/tests -v"
 [tool.cibuildwheel.linux]
 before-test = "ln -sf {project}/TestData $(dirname {project})/TestData"
 before-all = "yum install -y gcc-toolset-11-gcc gcc-toolset-11-gcc-c++ gcc-toolset-11-binutils patchelf"
-before-build = "pip install conan && conan profile detect --force && conan remote add nicorelib-release https://conan.cloudsmith.io/neutronimaging/nicorelib-release/ --force && conan download \"nicorelib/[>=4.6.1 <5]\" --only-recipe -r nicorelib-release && conan install {project} -r conancenter -o \"&:niguilib=False\" --build=missing -of {project}/generators -pr:h {project}/profiles/linux_gcc_11_release -pr:b default"
+before-build = "pip install conan && conan profile detect --force && conan remote add nicorelib-release https://conan.cloudsmith.io/neutronimaging/nicorelib-release/ --force && conan download \"nicorelib/[>=4.6.3 <5]\" --only-recipe -r nicorelib-release && conan install {project} -r conancenter -o \"&:niguilib=False\" --build=missing -of {project}/generators -pr:h {project}/profiles/linux_gcc_11_release -pr:b default"
 environment = { PATH = "/opt/rh/gcc-toolset-11/root/usr/bin:/usr/local/bin:$PATH", BUILD_GUI = "OFF" }
 manylinux-x86_64-image = "manylinux_2_28"
 repair-wheel-command = "python3 {project}/scripts/repair_wheel.py {wheel} {dest_dir} linux"

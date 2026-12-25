@@ -3,6 +3,8 @@
 #ifndef SORTSPOTCLEANMODULE_H
 #define SORTSPOTCLEANMODULE_H
 
+#include <memory>
+
 #include "StdPreprocModules_global.h"
 #include <PreprocModuleBase.h>
 #include <sortspotclean.h>
@@ -24,7 +26,10 @@ protected:
     virtual int ProcessCore(kipl::base::TImage<float,3> & img, std::map<std::string, std::string> & coeff);
     virtual int ProcessCore(kipl::base::TImage<float,2> & img, std::map<std::string, std::string> & coeff);
 
-    ImagingAlgorithms::SortSpotClean m_cleaner;
+    /// Creates the cleaner with the current settings
+    void setupCleaner();
+
+    std::unique_ptr<ImagingAlgorithms::SortSpotClean> m_cleaner;
 
     float  m_fThreshold;
     float  m_fQuantile;

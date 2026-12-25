@@ -7,8 +7,8 @@ takes them from its Conan package (roadmap #P1, see the main README). `core/` is
 it is removed after one release with the package. The Python modules `imgalg` and `advfilters` are in
 `package/bindings/`.
 
-`core/` currently matches NICoreLib master `a4c2f57` (in `core/NICORELIB_REF`), whose library sources are those of
-**4.6.2** and 4.6.1; the commits since only change tests and documentation.
+`core/` currently matches NICoreLib `55ee9d0` (in `core/NICORELIB_REF`), whose library sources are those of
+**4.6.3**.
 
 - Fix or change library code in NICoreLib first.
 - After the NICoreLib pull request is merged, port it here: copy the changed files from NICoreLib and set

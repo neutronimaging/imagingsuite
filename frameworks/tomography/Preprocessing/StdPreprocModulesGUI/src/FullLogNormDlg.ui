@@ -57,6 +57,11 @@
          </item>
          <item>
           <property name="text">
+           <string>MAD Weighted average</string>
+          </property>
+         </item>
+         <item>
+          <property name="text">
            <string>Min</string>
           </property>
          </item>

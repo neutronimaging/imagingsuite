@@ -1,12 +1,18 @@
 //<LICENSE>
 
 #include <algorithm>
+#include <cmath>
+#include <limits>
+#include <map>
+#include <string>
+#include <vector>
 
 #include <QString>
 #include <QtTest>
 #include <QDebug>
 
 #include <MorphSpotCleanModule.h>
+#include <SortSpotCleanModule.h>
 #include <ModuleException.h>
 #include <strings/filenames.h>
 #include <io/io_tiff.h>
@@ -25,6 +31,8 @@ private Q_SLOTS:
     void testFullLogNorm();
     void testMorpSpotClean_Initialize();
     void testMorpSpotClean_Process();
+    void testSortSpotClean_SmallBlock();
+    void testSortSpotClean_Settings();
 };
 
 TStdPreprocModulesTest::TStdPreprocModulesTest()
@@ -156,6 +164,99 @@ void TStdPreprocModulesTest::testMorpSpotClean_Process()
 
 }
 
+
+namespace {
+kipl::base::TImage<float,3> spotProjections(size_t rows, float spot, size_t &pos)
+{
+    const size_t cols = 64UL;
+    kipl::base::TImage<float,3> img({cols,rows,3UL});
+    for (size_t i=0; i<img.Size(); ++i)
+        img[i] = 1.0f + 0.01f*static_cast<float>((i*7919UL)%101UL)/101.0f;
+    pos = (rows/2UL)*cols+cols/2UL;
+    img[pos] = spot;
+    return img;
+}
+}
+
+// Issue 854: a slice block with fewer rows than the patch size terminated the program
+void TStdPreprocModulesTest::testSortSpotClean_SmallBlock()
+{
+    SortSpotCleanModule module(nullptr);
+    ReconConfig config("");
+    auto parameters = module.GetParameters();
+    parameters["threshold"] = "3";
+    QCOMPARE(module.Configure(config,parameters),0);
+
+    std::map<std::string,std::string> coeff;
+    for (size_t rows : {1UL,8UL,31UL,32UL,40UL})
+    {
+        size_t pos = 0UL;
+        auto img = spotProjections(rows,5.0f,pos);
+        module.Process(img,coeff);
+        QVERIFY2(std::fabs(img[pos]-1.005f)<0.01f,std::to_string(rows).c_str());
+    }
+}
+
+// The settings must reach the cleaner
+void TStdPreprocModulesTest::testSortSpotClean_Settings()
+{
+    SortSpotCleanModule module(nullptr);
+    ReconConfig config("");
+    auto parameters = module.GetParameters();
+    parameters["threshold"]       = "1";
+    parameters["thresholdmethod"] = "Absolute";
+    std::map<std::string,std::string> coeff;
+
+    size_t pos = 0UL;
+    const auto original = spotProjections(64UL,5.0f,pos);
+    float mean4 = (original[pos-1UL]+original[pos+1UL]+original[pos-64UL]+original[pos+64UL])/4.0f;
+    float mean8 = mean4/2.0f+(original[pos-65UL]+original[pos-63UL]+original[pos+63UL]+original[pos+65UL])/8.0f;
+    QVERIFY(std::fabs(mean4-mean8)>1.0e-4f);
+
+    for (const auto &item : std::map<std::string,float>{{"conn4",mean4},{"conn8",mean8}})
+    {
+        auto img = original;
+        img.Clone();
+        parameters["connectivity"] = item.first;
+        QCOMPARE(module.Configure(config,parameters),0);
+        module.Process(img,coeff);
+        QVERIFY2(std::fabs(img[pos]-item.second)<1.0e-5f,item.first.c_str());
+    }
+
+    auto img = original;
+    img.Clone();
+    img[10] = std::numeric_limits<float>::quiet_NaN();
+    parameters["removeinfnan"] = "true";
+    parameters["clampdata"]    = "true";
+    parameters["minlevel"]     = "1.002";
+    parameters["maxlevel"]     = "1.005";
+    QCOMPARE(module.Configure(config,parameters),0);
+    module.Process(img,coeff);
+    QCOMPARE(img[10],1.005f);
+    const auto range = std::minmax_element(img.GetDataPtr(),img.GetDataPtr()+img.Size());
+    QCOMPARE(*range.first,1.002f);
+    QCOMPARE(*range.second,1.005f);
+
+    // The patch size decides which pixels the threshold is calculated from
+    parameters = module.GetParameters();
+    parameters["clampdata"]       = "false";
+    parameters["threshold"]       = "2";
+    parameters["thresholdmethod"] = "ConfidenceInterval";
+    std::vector<kipl::base::TImage<float,3>> results;
+    for (const char * size : {"8","64"})
+    {
+        parameters["patchsize"] = size;
+        QCOMPARE(module.Configure(config,parameters),0);
+        auto res = original;
+        res.Clone();
+        module.Process(res,coeff);
+        results.push_back(res);
+    }
+    size_t differences = 0UL;
+    for (size_t i=0; i<original.Size(); ++i)
+        differences += results[0][i]!=results[1][i] ? 1UL : 0UL;
+    QVERIFY(differences>0UL);
+}
 
 #ifdef __APPLE__
     #pragma clang diagnostic push

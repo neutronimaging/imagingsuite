@@ -12,7 +12,7 @@ from io import StringIO
 class MuhrecRecipe(ConanFile):
     settings = "os", "compiler", "build_type", "arch"
     # nicorelib=True (default): the core libraries come from the NICoreLib package (roadmap #P1); False builds the
-    # frozen copy in core/, which has the library code of 4.6.1. Packages: conan-config/remotes.json (Cloudsmith).
+    # frozen copy in core/, which has the library code of 4.6.3. Packages: conan-config/remotes.json (Cloudsmith).
     # niguilib=True (default, needs nicorelib=True): the Qt GUI libraries come from the NIGUILib package (roadmap #P2);
     # False builds the frozen copy in GUI/qt. The in-tree fallback needs both options False.
     options = {"nicorelib": [True, False], "niguilib": [True, False]}
@@ -60,7 +60,7 @@ class MuhrecRecipe(ConanFile):
         # Last: declared before the requirements above, Conan reports a conflict on its shared dependencies
         # (zlib/[1.3.1] against zlib/[1.3.1])
         if self.options.nicorelib:
-            self.requires("nicorelib/[>=4.6.1 <5]")
+            self.requires("nicorelib/[>=4.6.3 <5]")
         if self.options.niguilib:
             if not self.options.nicorelib:
                 # niguilib links the kipl of the NICoreLib package; with core/ a program would load two different kipl
