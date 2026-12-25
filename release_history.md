@@ -1,7 +1,7 @@
 # Release history
 Releases 4.1 to 4.5.1 are described on https://github.com/neutronimaging/imagingsuite/releases.
 
-## Release note MuhRec 4.6.0 - draft
+## Release note MuhRec 4.6.0 - December 2026
 **Note:** This release is part of the ongoing restructuring of the build system. It will be followed up soon.
 
 The main additions are a new spot cleaning module and a more robust way to combine images. MuhRec now builds on the
@@ -30,7 +30,7 @@ separate core and GUI libraries [NICoreLib](https://github.com/neutronimaging/NI
    by the morphologically filtered image.
 
 ### Changed requirements
-1. Mac: Apple silicon only, Intel Macs are no longer supported (issue 848). The Python wheels need macOS 15.
+1. Mac: Apple silicon only, Intel Macs are no longer supported (issue 848). MuhRec and the Python wheels need macOS 15.
 2. Python wheels: Python 3.10 to 3.13. On Linux they need glibc 2.28 or newer.
 3. Built with Qt 6.10.3 and, on Windows, Visual Studio 2026.
 
