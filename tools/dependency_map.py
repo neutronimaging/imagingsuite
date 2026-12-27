@@ -4,8 +4,9 @@
 Reads the link graph that CMake writes with ``cmake --graphviz=<file>`` and scans the sources for ``#include``
 lines, assigns every target to a layer by its folder and lists the dependencies that point upwards.
 
-Layers, lowest first: core/kipl, core/algorithms, core/modules, GUI, frameworks, applications, Python modules
-(package/bindings). A dependency of a target on a target in a higher layer is "upwards"; packages must not have those
+Layers, lowest first: frameworks, applications, Python modules (package/bindings). The core and GUI libraries are
+packages (NICoreLib, NIGUILib) and not part of the map. A dependency of a target on a target in a higher layer is
+"upwards"; packages must not have those
 (a lower package cannot depend on a higher one).
 
 usage: dependency_map.py <deps.dot> <imagingsuite source folder> [--markdown out.md]
@@ -17,10 +18,6 @@ import re
 import sys
 
 LAYERS = [  # (rank, name, folder prefix)
-    (0, "core/kipl", "core/kipl/"),
-    (1, "core/algorithms", "core/algorithms/"),
-    (2, "core/modules", "core/modules/"),
-    (3, "GUI", "GUI/"),
     (4, "frameworks", "frameworks/"),
     (5, "applications", "applications/"),
     (6, "Python modules", "package/bindings/"),
@@ -69,7 +66,7 @@ def find_include_paths(src, folders):
 def find_targets(src):
     """target name -> folder (relative to src) of the CMakeLists.txt that declares it."""
     targets = {}
-    for top in ("core", "GUI", "frameworks", "applications"):
+    for top in ("frameworks", "applications", "package"):
         for root, _, files in os.walk(os.path.join(src, top)):
             if "CMakeLists.txt" not in files:
                 continue
@@ -107,7 +104,7 @@ def scan_includes(src, folders):
     """(from target, to target) -> list of (file, include) for includes of headers that belong to another target."""
     headers = collections.defaultdict(set)  # basename and trailing paths -> owning targets
     files = []
-    for top in ("core", "GUI", "frameworks", "applications"):
+    for top in ("frameworks", "applications", "package"):
         for root, _, names in os.walk(os.path.join(src, top)):
             for n in names:
                 if n.endswith(SOURCE_EXT):

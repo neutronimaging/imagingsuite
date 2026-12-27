@@ -49,8 +49,7 @@ if [ ! -x "$program" ]; then
     exit 1
 fi
 
-# The core and GUI libraries the installation ships (from core/ and GUI/qt, or from the NICoreLib and NIGUILib
-# packages; roadmap #P1, #P2)
+# The core and GUI libraries the installation ships (from the NICoreLib and NIGUILib packages; roadmap #P1, #P2)
 echo "Core and GUI libraries in the installation:"
 for lib in kipl ModuleConfig ReaderConfig ImagingAlgorithms AdvancedFilters ImagingQAAlgorithms \
            QtAddons QtImaging QtModuleConfigure ReaderGUI; do

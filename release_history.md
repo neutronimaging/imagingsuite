@@ -1,6 +1,11 @@
 # Release history
 Releases 4.1 to 4.5.1 are described on https://github.com/neutronimaging/imagingsuite/releases.
 
+## Next release
+### Repository
+1. The copies of the core and GUI libraries (`core/`, `GUI/qt`) and the build options for them are removed. The libraries
+   come from the Conan packages of NICoreLib and NIGUILib only.
+
 ## Release note MuhRec 4.6.0 - December 2026
 **Note:** This release is part of the ongoing restructuring of the build system. It will be followed up soon.
 
