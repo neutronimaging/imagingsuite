@@ -1,10 +1,13 @@
 # Release history
 Releases 4.1 to 4.5.1 are described on https://github.com/neutronimaging/imagingsuite/releases.
 
-## Next release
+## Release note MuhRec 4.6.1 - December 2026
+Bug fix release. It solves the two known problems of 4.6.0; both can change the gray values of reconstructions.
+
 ### Fixed issues
 1. Issue 822: FullLogNorm without dose correction crashed or gave wrong gray values, depending on the system: the
-   projections were corrected for the dose but the open beam images were not (macOS).
+   projections were corrected for the dose but the open beam images were not (seen with 4.6.0 on Mac). Repeat
+   reconstructions made with this setting; those with dose correction are not affected.
 2. Issue 819: The weighted average of reference images had NaN pixels for images with many counts and little noise, and
    single spots in dark images got too much weight. Pixels that are inf or NaN are ignored now. Fixed in NICoreLib 4.6.4,
    which is now the minimum version.
