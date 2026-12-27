@@ -2,6 +2,10 @@
 Releases 4.1 to 4.5.1 are described on https://github.com/neutronimaging/imagingsuite/releases.
 
 ## Next release
+### Fixed issues
+1. Issue 822: FullLogNorm without dose correction crashed or gave wrong gray values, depending on the system: the
+   projections were corrected for the dose but the open beam images were not (macOS).
+
 ### Repository
 1. The copies of the core and GUI libraries (`core/`, `GUI/qt`) and the build options for them are removed. The libraries
    come from the Conan packages of NICoreLib and NIGUILib only.

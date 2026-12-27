@@ -18,6 +18,7 @@
 #include <io/io_tiff.h>
 #include <base/timage.h>
 #include <StdPreprocModules.h>
+#include <NormPlugins.h>
 
 class TStdPreprocModulesTest : public QObject
 {
@@ -49,9 +50,67 @@ void TStdPreprocModulesTest::testGetModuleList()
     QCOMPARE(modulelist.size(),22UL);
 }
 
+namespace {
+// Gives access to the reference images, which are otherwise read from files
+class FullLogNormTester : public FullLogNorm
+{
+public:
+    using NormBase::SetReferenceImages; // virtual: calls that of FullLogNorm
+};
+}
+
+// Projections with different doses. With dose correction the result does not depend on the dose, without (issue 822:
+// crash, or the projections were corrected but not the references) it is -log((projection-dark)/(flat-dark)).
 void TStdPreprocModulesTest::testFullLogNorm()
 {
+    const size_t cols = 7UL, rows = 5UL, count = 3UL;
+    const std::vector<float> doses = {100.0f,200.0f,50.0f};
+    const float dark = 10.0f, transmission = 0.25f;
 
+    for (int references=0; references<4; ++references)
+    {
+        const bool useOB = (references & 1)!=0;
+        const bool useDC = (references & 2)!=0;
+        for (bool useDose : {true,false})
+        {
+            const std::string label = std::string(useOB ? "OB " : "") + (useDC ? "DC " : "") + (useDose ? "dose" : "no dose");
+            ReconConfig config("");
+            config.ProjectionInfo.nOBCount = useOB ? 1 : 0;
+            config.ProjectionInfo.nDCCount = useDC ? 1 : 0;
+
+            FullLogNormTester module;
+            auto parameters = module.GetParameters();
+            parameters["usenormregion"] = useDose ? "true" : "false";
+            QCOMPARE(module.Configure(config,parameters),0);
+
+            const float bias = useDC ? dark : 0.0f;
+            kipl::base::TImage<float,2> flatImage({cols,rows}), darkImage({cols,rows});
+            kipl::base::TImage<float,3> img({cols,rows,count});
+            for (size_t i=0; i<cols*rows; ++i)
+            {
+                const float response = 1.0f+0.1f*static_cast<float>(i);
+                flatImage[i] = response+bias;
+                darkImage[i] = bias;
+                for (size_t j=0; j<count; ++j)
+                    img[i+j*cols*rows] = transmission*response*doses[j]+bias;
+            }
+            if (references!=0)
+                module.SetReferenceImages(darkImage,flatImage); // dose of the references is 1
+
+            std::map<std::string,std::string> coeff = {{"dose","100 200 50"}};
+            module.Process(img,coeff);
+
+            for (size_t j=0; j<count; ++j)
+                for (size_t i=0; i<cols*rows; ++i)
+                {
+                    const float response = 1.0f+0.1f*static_cast<float>(i);
+                    const float expected = -std::log(transmission*(useOB ? 1.0f : response)*(useDose ? 1.0f : doses[j]));
+                    const float result   = img[i+j*cols*rows];
+                    QVERIFY2(std::fabs(result-expected)<1.0e-5f,
+                             (label+", projection "+std::to_string(j)+": "+std::to_string(result)+" instead of "+std::to_string(expected)).c_str());
+                }
+        }
+    }
 }
 
 void TStdPreprocModulesTest::testMorpSpotClean_Initialize()

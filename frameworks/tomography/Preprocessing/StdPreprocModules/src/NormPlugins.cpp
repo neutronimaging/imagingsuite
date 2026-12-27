@@ -454,7 +454,7 @@ int FullLogNorm::ProcessCore(kipl::base::TImage<float,3> & img, std::map<std::st
 	}
 	else {
 		nDose=1;
-		doselist[0]=0.0f;
+		doselist.assign(1,0.0f);
 	}
 	
     int N=static_cast<int>(img.Size(0)*img.Size(1)); // Projection size
