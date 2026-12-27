@@ -5,6 +5,9 @@ Releases 4.1 to 4.5.1 are described on https://github.com/neutronimaging/imaging
 ### Fixed issues
 1. Issue 822: FullLogNorm without dose correction crashed or gave wrong gray values, depending on the system: the
    projections were corrected for the dose but the open beam images were not (macOS).
+2. Issue 819: The weighted average of reference images had NaN pixels for images with many counts and little noise, and
+   single spots in dark images got too much weight. Pixels that are inf or NaN are ignored now. Fixed in NICoreLib 4.6.4,
+   which is now the minimum version.
 
 ### Repository
 1. The copies of the core and GUI libraries (`core/`, `GUI/qt`) and the build options for them are removed. The libraries

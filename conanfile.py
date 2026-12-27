@@ -56,7 +56,7 @@ class MuhrecRecipe(ConanFile):
         #self.requires("qt/[6.6.1]") Does work but QtCharts is not included
         # Last: declared before the requirements above, Conan reports a conflict on its shared dependencies
         # (zlib/[1.3.1] against zlib/[1.3.1])
-        self.requires("nicorelib/[>=4.6.3 <5]")
+        self.requires("nicorelib/[>=4.6.4 <5]")
         if self.options.gui:
             self.requires("niguilib/[>=4.6 <5]")
 
