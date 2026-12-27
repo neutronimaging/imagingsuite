@@ -1,6 +1,10 @@
 # Release history
 Releases 4.1 to 4.5.1 are described on https://github.com/neutronimaging/imagingsuite/releases.
 
+## Next release
+### Installers
+1. Built with Qt Installer Framework 4.11. The installer for Mac runs on Apple silicon without Rosetta 2.
+
 ## Release note MuhRec 4.6.1 - December 2026
 Bug fix release. It solves the two known problems of 4.6.0; both can change the gray values of reconstructions.
 
