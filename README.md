@@ -23,7 +23,7 @@ The project has a [public webpage](https://neutronimaging.github.io/) where you 
 
 ## Core and GUI libraries from Conan packages
 
-The build takes the core libraries from [NICoreLib](https://github.com/neutronimaging/NICoreLib) (`nicorelib/[>=4.6.3 <5]`)
+The build takes the core libraries from [NICoreLib](https://github.com/neutronimaging/NICoreLib) (`nicorelib/[>=4.6.4 <5]`)
 and the Qt GUI libraries from [NIGUILib](https://github.com/neutronimaging/NIGUILib) (`niguilib/[>=4.6 <5]`) as Conan
 packages (roadmap #P1, #P2). The packages are on Cloudsmith; add its remotes once:
 
@@ -50,4 +50,4 @@ The option `-o "&:gui=False"` builds without Qt and NIGUILib, as for the Python 
 The version ranges take releases only (`nicorelib-release`, `niguilib-release`). To build against the development versions
 (`nicorelib-devel`, `niguilib-devel`) add `-cc core.version_ranges:resolve_prereleases=True --update`; to build against a
 local checkout, register it with a release version above the latest release, e.g.
-`conan editable add <NICoreLib> --version 4.6.3` (with its own development version the range does not pick it).
+`conan editable add <NICoreLib> --version 4.6.5` (with its own development version the range does not pick it).
