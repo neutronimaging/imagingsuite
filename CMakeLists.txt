@@ -13,18 +13,6 @@ cmake_minimum_required(VERSION 3.30)
 project(imagingsuite VERSION 4.6.0 LANGUAGES CXX)
 
 option(BUILD_GUI "Build Qt GUI applications and unit tests" ON)
-# Off by default: the installer steps package every program in the build folder
-option(BUILD_GUI_DEMOS "Build the GUI demo programs WidgetTests and ImagingTests (needs BUILD_GUI)" OFF)
-# Roadmap #P1: take kipl, ImagingAlgorithms, AdvancedFilters, ImagingQAAlgorithms, ModuleConfig and ReaderConfig from
-# the NICoreLib Conan package (conanfile.py option nicorelib, default); OFF builds the frozen copy in core/.
-option(IMAGINGSUITE_USE_NICORELIB "Use the NICoreLib package instead of building core/" ON)
-# Roadmap #P2: take QtAddons, QtImaging, QtModuleConfigure and ReaderGUI from the NIGUILib Conan package (conanfile.py
-# option niguilib, default); OFF builds the frozen copy in GUI/qt. pyproject.toml sets both OFF for the wheels.
-option(IMAGINGSUITE_USE_NIGUILIB "Use the NIGUILib package instead of building GUI/qt" ON)
-if(IMAGINGSUITE_USE_NIGUILIB AND NOT IMAGINGSUITE_USE_NICORELIB)
-  # NIGUILib links the kipl of the NICoreLib package; with core/ a program would load two different kipl
-  message(FATAL_ERROR "IMAGINGSUITE_USE_NIGUILIB needs IMAGINGSUITE_USE_NICORELIB; for the in-tree build set both OFF")
-endif()
 
 set(CMAKE_FIND_DEBUG_MODE OFF)
 # require C++20
@@ -190,109 +178,32 @@ endif()
 # turn on testing
 enable_testing()
 
-# Core libraries: the NICoreLib package, or the frozen copy in core/ (its unit tests run in NICoreLib's CI)
-set(IMAGINGSUITE_CORE_LIBRARIES kipl ImagingAlgorithms AdvancedFilters ImagingQAAlgorithms ModuleConfig ReaderConfig)
-if(IMAGINGSUITE_USE_NICORELIB)
-  find_package(NICoreLib REQUIRED)
-  message(STATUS "Core libraries from the NICoreLib package (${NICoreLib_DIR})")
-  # The frameworks and applications link the plain names
-  # Their headers are ordinary include directories (-I), as with core/: imported ones would be system directories,
-  # searched after every -I directory, so a local header of the same name would win (SpotClean.h)
-  foreach(lib IN LISTS IMAGINGSUITE_CORE_LIBRARIES)
-    set_target_properties(nicorelib::${lib} PROPERTIES SYSTEM FALSE)
-    add_library(${lib} ALIAS nicorelib::${lib})
-  endforeach()
-  # In-tree, kipl passes the OpenMP flags on to everything that links it; the package does not. Without them the
-  # "#pragma omp" loops here (FDKBackProjectors, StdPreprocModules, kipl's header templates) run on one thread.
-  find_package(OpenMP)
-  if(OpenMP_CXX_FOUND)
-    target_link_libraries(nicorelib::kipl INTERFACE OpenMP::OpenMP_CXX)
-  endif()
-else()
-  add_subdirectory(core/kipl/kipl)
-
-  # Core library tests (use Qt6::Test)
-  if(BUILD_GUI)
-    add_subdirectory(core/kipl/UnitTests/tAlgorithms)
-    add_subdirectory(core/kipl/UnitTests/tDirAnalysis)
-    add_subdirectory(core/kipl/UnitTests/tLogging)
-    add_subdirectory(core/kipl/UnitTests/tSTLVectorOperations)
-    add_subdirectory(core/kipl/UnitTests/tkiplfilters)
-    add_subdirectory(core/kipl/UnitTests/tFillHole)
-    add_subdirectory(core/kipl/UnitTests/tImageOperators)
-    add_subdirectory(core/kipl/UnitTests/tIndex2Coord)
-    add_subdirectory(core/kipl/UnitTests/tKIPL_IO)
-    add_subdirectory(core/kipl/UnitTests/tNoiseImage)
-    add_subdirectory(core/kipl/UnitTests/tedgefunction)
-    add_subdirectory(core/kipl/UnitTests/tkiplbasetest)
-    add_subdirectory(core/kipl/UnitTests/tKIPLTimers)
-    add_subdirectory(core/kipl/UnitTests/tKIPLbaseTImage)
-    add_subdirectory(core/kipl/UnitTests/tThreadPool)
-    add_subdirectory(core/kipl/UnitTests/tKiplMath)
-    add_subdirectory(core/kipl/UnitTests/tKIPLMathFunctions)
-    add_subdirectory(core/kipl/UnitTests/tLinFit)
-    add_subdirectory(core/kipl/UnitTests/tKIPLHistogram)
-    add_subdirectory(core/kipl/UnitTests/tSubImage)
-  endif()
-
-  add_subdirectory(core/algorithms/ImagingAlgorithms)
-  if(BUILD_GUI)
-    add_subdirectory(core/algorithms/UnitTests/tImagingAlgorithms/)
-    add_subdirectory(core/algorithms/UnitTests/tSpotCleaners/)
-  endif()
-
-  add_subdirectory(core/algorithms/AdvancedFilters)
-  # add_subdirectory(core/algorithms/UnitTests/tKiplAdvFilters) # development stuff
-  # add_subdirectory(core/algorithms/UnitTests/tAdvancedFilters) # development stuff
-
-  add_subdirectory(core/algorithms/ImagingQAAlgorithms)
-  if(BUILD_GUI)
-    add_subdirectory(core/algorithms/UnitTests/tImagingQAAlgorithms)
-  endif()
-
-  add_subdirectory(core/modules/ModuleConfig)
-  if(BUILD_GUI)
-    add_subdirectory(core/modules/UnitTests/tModuleConfig)
-  endif()
-
-  add_subdirectory(core/modules/ReaderConfig)
-  if(BUILD_GUI)
-    add_subdirectory(core/modules/UnitTests/tReaderConfig)
-  endif()
-
-  # Consumers get the include directories from the targets, as with the package
-  target_include_directories(kipl INTERFACE ${PROJECT_SOURCE_DIR}/core/kipl/kipl/include)
-  target_include_directories(ImagingAlgorithms INTERFACE ${PROJECT_SOURCE_DIR}/core/algorithms/ImagingAlgorithms/include)
-  target_include_directories(AdvancedFilters INTERFACE ${PROJECT_SOURCE_DIR}/core/algorithms/AdvancedFilters)
-  target_include_directories(ImagingQAAlgorithms INTERFACE ${PROJECT_SOURCE_DIR}/core/algorithms/ImagingQAAlgorithms)
-  target_include_directories(ModuleConfig INTERFACE ${PROJECT_SOURCE_DIR}/core/modules/ModuleConfig/include)
-  target_include_directories(ReaderConfig INTERFACE ${PROJECT_SOURCE_DIR}/core/modules/ReaderConfig)
+# Core libraries from the NICoreLib Conan package (their unit tests run in NICoreLib's CI)
+find_package(NICoreLib REQUIRED)
+message(STATUS "Core libraries from the NICoreLib package (${NICoreLib_DIR})")
+# The frameworks and applications link the plain names.
+# Their headers are ordinary include directories (-I): imported ones would be system directories, searched after every
+# -I directory, so a local header of the same name would win (SpotClean.h)
+foreach(lib IN ITEMS kipl ImagingAlgorithms AdvancedFilters ImagingQAAlgorithms ModuleConfig ReaderConfig)
+  set_target_properties(nicorelib::${lib} PROPERTIES SYSTEM FALSE)
+  add_library(${lib} ALIAS nicorelib::${lib})
+endforeach()
+# The package does not pass OpenMP flags on. Without them the "#pragma omp" loops here (FDKBackProjectors,
+# StdPreprocModules, kipl's header templates) run on one thread.
+find_package(OpenMP)
+if(OpenMP_CXX_FOUND)
+  target_link_libraries(nicorelib::kipl INTERFACE OpenMP::OpenMP_CXX)
 endif()
 
-# Qt GUI libraries: the NIGUILib package, or the frozen copy in GUI/qt (its unit test runs in NIGUILib's CI)
-set(IMAGINGSUITE_GUI_LIBRARIES QtAddons QtImaging QtModuleConfigure ReaderGUI)
-if(BUILD_GUI AND IMAGINGSUITE_USE_NIGUILIB)
+# Qt GUI libraries from the NIGUILib Conan package (their unit test and demo programs are in NIGUILib)
+if(BUILD_GUI)
   find_package(NIGUILib REQUIRED) # also checks the Qt version
   message(STATUS "GUI libraries from the NIGUILib package (${NIGUILib_DIR})")
   # Plain names and -I include directories, as for the core libraries above
-  foreach(lib IN LISTS IMAGINGSUITE_GUI_LIBRARIES)
+  foreach(lib IN ITEMS QtAddons QtImaging QtModuleConfigure ReaderGUI)
     set_target_properties(niguilib::${lib} PROPERTIES SYSTEM FALSE)
     add_library(${lib} ALIAS niguilib::${lib})
   endforeach()
-  if(BUILD_GUI_DEMOS)
-    message(WARNING "BUILD_GUI_DEMOS is ignored with the NIGUILib package: the demo programs are in NIGUILib")
-  endif()
-elseif(BUILD_GUI)
-  foreach(lib IN LISTS IMAGINGSUITE_GUI_LIBRARIES)
-    add_subdirectory(GUI/qt/${lib})
-    # Consumers get the include directories from the targets, as with the package
-    target_include_directories(${lib} INTERFACE ${PROJECT_SOURCE_DIR}/GUI/qt/${lib})
-  endforeach()
-  add_subdirectory(GUI/qt/UnitTests/testQtAddons) # Qt Test
-  if(BUILD_GUI_DEMOS)
-    add_subdirectory(GUI/qt/WidgetTests)
-    add_subdirectory(GUI/qt/ImagingTests)
-  endif()
 endif()
 
 # Tomography

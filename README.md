@@ -35,27 +35,19 @@ conan build . --profile:all profiles/<profile> --build=missing
 NIGUILib needs the Qt version it was built with (6.10.3); CMake stops with another one. `testQtAddons` and the GUI demo
 programs are in NIGUILib, the unit tests of the core libraries in NICoreLib.
 
-**Fallback, until one release has shipped with the packages:** build the frozen copies in `core/` (NICoreLib 4.6.3) and
-`GUI/qt` instead. Use the same options for `conan install` and `conan build`:
+The option `-o "&:gui=False"` builds without Qt and NIGUILib, as for the Python wheels.
 
-```bash
-conan build . --profile:all profiles/<profile> -o "&:nicorelib=False" -o "&:niguilib=False" --build=missing
-```
-
-`niguilib=True` needs `nicorelib=True`, so `nicorelib=False` alone is an error; `niguilib=False` alone builds only `GUI/qt`.
-The options set the CMake options `IMAGINGSUITE_USE_NICORELIB` and `IMAGINGSUITE_USE_NIGUILIB`.
-
-- **KipTool and nGITool** take these libraries from the build folder of imagingsuite. The default build no longer puts
-  them there as in-tree builds did: build imagingsuite with the fallback options for them.
+- **KipTool and nGITool** still take these libraries from a checkout and build folder of imagingsuite, which no longer has
+  them. Until they use the packages, build them against imagingsuite `v4.6.0` with its fallback options (see the README of
+  that version).
 - **Python wheels** (`pyproject.toml`) use the NICoreLib package too and bundle its libraries. On Linux they
   compile it from the recipe, because the binaries on Cloudsmith need a newer glibc than the wheels support. The macOS
   wheels need macOS 15 or newer, as the binaries of NICoreLib and NIGUILib do.
   The C++ sources of the modules `imgalg` and `advfilters` are in `package/bindings/`, those of `muhrectomo` in
   `frameworks/tomography/pyMuhRec`.
-- **Changes** to the libraries go to NICoreLib and NIGUILib; CI checks that `core/` and `GUI/qt` stay frozen.
+- **Changes** to the libraries go to NICoreLib and NIGUILib. The copies `core/` and `GUI/qt` were removed after release 4.6.0.
 
 The version ranges take releases only (`nicorelib-release`, `niguilib-release`). To build against the development versions
 (`nicorelib-devel`, `niguilib-devel`) add `-cc core.version_ranges:resolve_prereleases=True --update`; to build against a
 local checkout, register it with a release version above the latest release, e.g.
 `conan editable add <NICoreLib> --version 4.6.3` (with its own development version the range does not pick it).
-CI builds the default and both fallbacks (`Build-multi-OS.yml`, `core: niguilib`, `nicorelib` and `in-tree`).

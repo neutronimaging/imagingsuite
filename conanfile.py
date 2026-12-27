@@ -1,5 +1,4 @@
 from conan import ConanFile
-from conan.errors import ConanInvalidConfiguration
 from conan.tools.cmake import CMakeToolchain, CMake, cmake_layout, CMakeDeps
 from conan.tools.env import VirtualRunEnv
 from conan.tools.files import copy
@@ -11,16 +10,14 @@ from io import StringIO
 
 class MuhrecRecipe(ConanFile):
     settings = "os", "compiler", "build_type", "arch"
-    # nicorelib=True (default): the core libraries come from the NICoreLib package (roadmap #P1); False builds the
-    # frozen copy in core/, which has the library code of 4.6.3. Packages: conan-config/remotes.json (Cloudsmith).
-    # niguilib=True (default, needs nicorelib=True): the Qt GUI libraries come from the NIGUILib package (roadmap #P2);
-    # False builds the frozen copy in GUI/qt. The in-tree fallback needs both options False.
-    options = {"nicorelib": [True, False], "niguilib": [True, False]}
-    default_options = {"*:shared": True, "nicorelib": True, "niguilib": True}
+    # The core libraries come from the NICoreLib package and the Qt GUI libraries from the NIGUILib package (Cloudsmith,
+    # conan-config/remotes.json). gui=False builds without Qt and NIGUILib (Python wheels).
+    options = {"gui": [True, False]}
+    default_options = {"*:shared": True, "gui": True}
 
     def configure(self):
         # Dependency options as in NICoreLib's conanfile.py, so both builds use the same openblas and armadillo
-        # binaries (with the nicorelib option a different value is an options conflict, and the prebuilt
+        # binaries (a different value is an options conflict, and the prebuilt
         # binaries on Cloudsmith nicorelib-release match these options).
         # Without DYNAMIC_ARCH OpenBLAS is tuned to the CPU of the machine that built it; a
         # cached package then crashes with SIGILL on CI runners with an older CPU.
@@ -59,13 +56,8 @@ class MuhrecRecipe(ConanFile):
         #self.requires("qt/[6.6.1]") Does work but QtCharts is not included
         # Last: declared before the requirements above, Conan reports a conflict on its shared dependencies
         # (zlib/[1.3.1] against zlib/[1.3.1])
-        if self.options.nicorelib:
-            self.requires("nicorelib/[>=4.6.3 <5]")
-        if self.options.niguilib:
-            if not self.options.nicorelib:
-                # niguilib links the kipl of the NICoreLib package; with core/ a program would load two different kipl
-                raise ConanInvalidConfiguration('The option niguilib=True (default) needs nicorelib=True; for the in-tree build use '
-                                                '-o "&:nicorelib=False" -o "&:niguilib=False"')
+        self.requires("nicorelib/[>=4.6.3 <5]")
+        if self.options.gui:
             self.requires("niguilib/[>=4.6 <5]")
 
     def build_requirements(self): # Only used if conanbuild.bat environment is used, such as by "conan build ."
@@ -85,8 +77,7 @@ class MuhrecRecipe(ConanFile):
         deps = CMakeDeps(self)
         deps.generate()
         tc = CMakeToolchain(self, generator="Ninja") #default is None
-        tc.cache_variables["IMAGINGSUITE_USE_NICORELIB"] = bool(self.options.nicorelib)
-        tc.cache_variables["IMAGINGSUITE_USE_NIGUILIB"] = bool(self.options.niguilib)
+        tc.cache_variables["BUILD_GUI"] = bool(self.options.gui)
         tc.generate()
         # The rest of generate() is only needed for GUI/desktop builds
         if "QTPATH" not in os.environ:

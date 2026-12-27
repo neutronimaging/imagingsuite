@@ -3,10 +3,6 @@ project(${TARGET_NAME} VERSION 4.6 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-include_directories(
-    # ../../../core/modules/ModuleConfig/include
-)
-
 set(SRC_FILES
     main.cpp
 )

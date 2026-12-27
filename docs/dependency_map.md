@@ -1,5 +1,8 @@
 # imagingsuite dependency map
 
+> State before `core/` and `GUI/qt` were removed (after release 4.6.0). These libraries now come from the packages NICoreLib
+> and NIGUILib; `tools/dependency_map.py` maps only what is still in this repository.
+
 Roadmap #P0: the include and link dependencies between `core`, `GUI`, `frameworks` and `applications`, every
 dependency that points upwards, and a plan for each. Map of imagingsuite master `d05d6f0d` (2026-12-15), macOS arm64
 configuration (Release, tests on); generated tables regenerated 2026-12-20 (master `937a2f98` with `tQtAddons`
