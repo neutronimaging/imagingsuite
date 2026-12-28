@@ -1,0 +1,145 @@
+# Builds MuhRec with chosen branches of NICoreLib and NIGUILib instead of their released packages (roadmap #D5): to test a
+# change that spans several repositories on all platforms before anything is merged or released.
+# Start it by hand: Actions > Build with library checkouts > Run workflow. Nothing is uploaded or released.
+name: Build with library checkouts
+
+on:
+  workflow_dispatch:
+    inputs:
+      nicorelib_ref:
+        description: 'NICoreLib branch'
+        default: 'master'
+      niguilib_ref:
+        description: 'NIGUILib branch'
+        default: 'main'
+  pull_request: # only when this job itself changes
+    branches:
+      - 'master'
+    paths:
+      - '.github/workflows/library-checkouts.yml'
+      - 'tools/checkouts_build.sh'
+
+permissions:
+  contents: read
+
+env:
+  CONAN_HOME: ${{ github.workspace }}/Cache/
+
+jobs:
+  build:
+    name: Checkouts on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2025
+            profile: profiles/windows_msvc_18_release
+            build_root: build-imagingsuite
+          - os: ubuntu-22.04
+            profile: profiles/linux_gcc_11_release
+            build_root: build-imagingsuite/Release
+          - os: macos-15
+            profile: profiles/macos_arm_clang_17_release
+            build_root: build-imagingsuite/Release
+
+    steps:
+    - name: Checkout imagingsuite
+      uses: actions/checkout@v6
+      with:
+        path: imagingsuite
+        fetch-depth: 0
+
+    # Only branches of the two repositories (refs/heads/): a commit or pull request could hold code of anybody, and code
+    # that runs here could reach the build cache of master
+    - name: Checkout NICoreLib
+      uses: actions/checkout@v6
+      with:
+        repository: neutronimaging/NICoreLib
+        ref: refs/heads/${{ inputs.nicorelib_ref || 'master' }}
+        path: NICoreLib
+
+    - name: Checkout NIGUILib
+      uses: actions/checkout@v6
+      with:
+        repository: neutronimaging/NIGUILib
+        ref: refs/heads/${{ inputs.niguilib_ref || 'main' }}
+        path: NIGUILib
+
+    - name: Checkout TestData
+      uses: actions/checkout@v6
+      with:
+        repository: neutronimaging/TestData
+        path: TestData
+
+    - name: Switch TestData to the pinned commit
+      shell: bash
+      run: |
+        sha=$(tr -d '[:space:]' < imagingsuite/testing/TESTDATA_REF)
+        git -C TestData fetch --quiet --depth 1 origin "$sha"
+        git -C TestData checkout --quiet --detach FETCH_HEAD
+
+    # Qt, Conan and the cache as in Build-multi-OS.yml; the cache is only read here
+    - name: Install Qt
+      uses: jurplel/install-qt-action@v4
+      with:
+        version: '6.10.3'
+        dir: '${{ github.workspace }}'
+        install-deps: 'true'
+        modules: 'qtcharts'
+
+    - name: Set QTPATH environment variable
+      shell: bash
+      run: echo "QTPATH=${{ env.QT_ROOT_DIR }}" >> "$GITHUB_ENV"
+
+    - name: Conan installation
+      uses: turtlebrowser/get-conan@main
+
+    - name: Restore Conan cache
+      uses: actions/cache/restore@v5
+      with:
+        path: ${{ env.CONAN_HOME }}
+        key: conan-${{ matrix.os }}-${{ runner.arch }}-${{ hashFiles('imagingsuite/conanfile.py', 'imagingsuite/profiles/**', 'imagingsuite/conan-config/**') }}
+        restore-keys: |
+          conan-${{ matrix.os }}-${{ runner.arch }}-
+
+    - name: Install Conan configuration
+      shell: bash
+      run: conan config install imagingsuite/conan-config
+
+    - name: Install sse2neon
+      if: ${{ runner.os == 'macOS' }}
+      run: brew install sse2neon
+
+    - name: Build NICoreLib, NIGUILib and imagingsuite
+      working-directory: imagingsuite
+      shell: bash
+      run: bash tools/checkouts_build.sh ${{ matrix.profile }}
+
+    - name: Amend shared libraries runpaths
+      if: ${{ runner.os == 'Linux' }}
+      working-directory: build-imagingsuite/Release/lib
+      shell: bash
+      run: patchelf --set-rpath '$ORIGIN' *.so*
+
+    - name: Test
+      working-directory: ${{ matrix.build_root }}
+      shell: bash
+      run: ctest --build-config Release --output-on-failure
+
+    # A change of the libraries may change the reconstruction on purpose: then this step fails and shows by how much
+    - name: MuhRec regression baseline
+      if: ${{ !cancelled() }}
+      shell: bash
+      env:
+        QT_QPA_PLATFORM: offscreen
+      run: |
+        case "${RUNNER_OS}" in
+          Windows) exe=build-imagingsuite/bin/Release/MuhRecCLI.exe; py=python ;;
+          Linux)   exe=build-imagingsuite/Release/bin/MuhRec; py=python3 ;;
+          macOS)   exe=build-imagingsuite/Release/MuhRec.app/Contents/MacOS/MuhRec; py=python3 ;;
+        esac
+        "$py" -m venv "$RUNNER_TEMP/venv"
+        if [ "${RUNNER_OS}" == "Windows" ]; then venvpy="$RUNNER_TEMP/venv/Scripts/python.exe"; else venvpy="$RUNNER_TEMP/venv/bin/python"; fi
+        "$venvpy" -m pip install --quiet numpy tifffile
+        PYTHON="$venvpy" bash imagingsuite/testing/baselines/run_muhrec_baseline.sh "$exe" TestData "$RUNNER_TEMP/baseline"
