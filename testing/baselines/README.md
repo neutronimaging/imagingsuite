@@ -98,8 +98,9 @@ Without the Qt installation, MuhRec needs the `offscreen` platform plugin from t
 work on machines without a display. Found by the first run of this check (pull request #878): before, `offscreen` came
 from the Qt installation on the runner.
 
-The macOS ARM64 installer program is x86_64 (seen in the installer of master run 49373966650; the cause, probably the
-Qt Installer Framework 4.7 build, is to be confirmed): on Apple Silicon it needs Rosetta.
+On macOS the script prints the architectures of the installer program. With Qt Installer Framework 4.7 (until MuhRec 4.6.1)
+it was x86_64 and needed Rosetta on Apple Silicon; with 4.11 it is universal (`tools/install_qt_ifw.sh`). CI signs it ad hoc
+after `binarycreator`; otherwise the installation stops with exit code 137 (killed, invalid signature).
 
 Without a GUI the installer uses the default choices of its shortcut pages (`QtInstaller/packages/core/meta/installscript.js`):
 on Windows a desktop and a Start-menu shortcut, on Linux desktop entries and links in `~/.local/bin`, no links in

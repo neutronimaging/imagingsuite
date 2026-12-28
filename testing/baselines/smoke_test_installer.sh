@@ -27,6 +27,7 @@ mkdir -p "$work"
 log="$work/installer.log"
 
 echo "Installing: $installer -> $target"
+if [ "$(uname -s)" = Darwin ]; then echo "Architectures of the installer program: $(lipo -archs "$installer")"; fi
 "$installer" --root "$(native "$target")" --accept-licenses --default-answer --confirm-command install > "$log" 2>&1
 status=$?
 echo "Installer exit code: $status (log: $log)"
