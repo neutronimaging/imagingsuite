@@ -92,6 +92,16 @@ class MuhrecRecipe(ConanFile):
         self.framework_folder_imageviewer = os.path.abspath(os.path.join(self.build_folder, self.cpp.build.bindir, 'ImageViewer.app', 'Contents', 'Frameworks'))
         # Copy dynamic libraries from conan
         for dep in self.dependencies.values():
+            if dep.ref.name in ("nicorelib", "niguilib"):
+                # Only their own libraries: the build folder of a local checkout (`conan editable add`) also holds
+                # copies of other libraries, e.g. NIGUILib's of an older NICoreLib.
+                for name, component in dep.cpp_info.components.items():
+                    if name is None:
+                        continue
+                    copy(self, f"{name}.dll", component.bindirs[0], bin_folder)
+                    copy(self, f"lib{name}.so*", component.libdirs[0], self.lib_folder)
+                    copy(self, f"lib{name}.dylib", component.libdirs[0], self.lib_folder)
+                continue
             if len(dep.cpp_info.bindirs)>0: # Avoid errors when using header-only files such as dirent. Can probably be done neater
                 copy(self, "*.dll", dep.cpp_info.bindirs[0], bin_folder)
             if len(dep.cpp_info.libdirs)>0:

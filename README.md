@@ -48,6 +48,36 @@ The option `-o "&:gui=False"` builds without Qt and NIGUILib, as for the Python 
 - **Changes** to the libraries go to NICoreLib and NIGUILib. The copies `core/` and `GUI/qt` were removed after release 4.6.0.
 
 The version ranges take releases only (`nicorelib-release`, `niguilib-release`). To build against the development versions
-(`nicorelib-devel`, `niguilib-devel`) add `-cc core.version_ranges:resolve_prereleases=True --update`; to build against a
-local checkout, register it with a release version above the latest release, e.g.
-`conan editable add <NICoreLib> --version 4.6.5` (with its own development version the range does not pick it).
+(`nicorelib-devel`, `niguilib-devel`) add `-cc core.version_ranges:resolve_prereleases=True --update`.
+
+### Working on NICoreLib or NIGUILib at the same time
+
+imagingsuite can use local checkouts of the libraries instead of the released packages, so a change can be tried in MuhRec
+without a release (roadmap #D5). Register the checkout once, with a version above the latest release (with its own
+development version the range does not pick it):
+
+```bash
+conan editable add ../NICoreLib --version 4.6.5
+```
+
+After every change build the library, then imagingsuite. The second build also copies the new libraries to MuhRec; without
+it MuhRec runs with the old ones:
+
+```bash
+(cd ../NICoreLib && conan build . --version 4.6.5 --profile:all ../imagingsuite/profiles/<profile> --build=missing)
+conan build . --profile:all profiles/<profile> --build=missing
+```
+
+`nicorelib/4.6.5 - Editable` in Conan's output shows that the checkout is used. NIGUILib works in the same way
+(`conan editable add ../NIGUILib --version 4.6.1`, built after NICoreLib and before imagingsuite). If a public header of
+NICoreLib changes, use a NIGUILib checkout too: the released NIGUILib was compiled with the old header.
+
+Back to the released packages:
+
+```bash
+conan editable remove ../NICoreLib
+conan build . --profile:all profiles/<profile> --build=missing
+```
+
+This needs NICoreLib newer than 4.6.4 and NIGUILib newer than 4.6.0 as checkouts (older recipes do not describe their
+folders). Tested on macOS; Linux and Windows are to be confirmed. Do not release from such a build.
