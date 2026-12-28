@@ -85,3 +85,13 @@ Windows with the branches of your choice, to test a change across the repositori
 
 This needs NICoreLib newer than 4.6.4 and NIGUILib newer than 4.6.0 as checkouts (older recipes do not describe their
 folders). Tested on all three platforms. Do not release from such a build.
+
+## Licence and third-party software
+
+imagingsuite is free software under the GNU General Public License, version 3 (GPL-3.0-only, `LICENSE`). The installers
+and Python wheels contain libraries of others; their licence texts are shipped with them in a folder `licenses`
+([licences/README.md](licences/README.md)).
+
+The FDK back-projectors are a modified version of code from Plastimatch: All or portions of this licensed product (such
+portions are the "Software") have been obtained under license from MGH and are subject to the
+[Plastimatch Software License](frameworks/tomography/Backprojectors/FDKBackProjectors/LICENSE.TXT).

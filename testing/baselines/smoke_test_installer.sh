@@ -58,6 +58,9 @@ for lib in kipl ModuleConfig ReaderConfig ImagingAlgorithms AdvancedFilters Imag
     echo "  $lib: ${found:-not found}"
 done
 
+# The licence texts of the third-party software in the installation (licences/README.md)
+"${PYTHON:-python3}" "$(native "$here/../../tools/check_licences.py")" "$(native "$target")" || exit 1
+
 # macOS: the oldest macOS the installation runs on (for the release notes)
 if [ "$(uname -s)" = Darwin ]; then
     echo "Minimum macOS per number of installed binaries:"

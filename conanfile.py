@@ -1,7 +1,8 @@
 from conan import ConanFile
 from conan.tools.cmake import CMakeToolchain, CMake, cmake_layout, CMakeDeps
 from conan.tools.env import VirtualRunEnv
-from conan.tools.files import copy
+from conan.errors import ConanException
+from conan.tools.files import copy, rmdir, save
 import os
 import sys
 import shutil
@@ -79,6 +80,9 @@ class MuhrecRecipe(ConanFile):
         tc = CMakeToolchain(self, generator="Ninja") #default is None
         tc.cache_variables["BUILD_GUI"] = bool(self.options.gui)
         tc.generate()
+        # Also for the Python wheels, which install this folder (CMakeLists.txt)
+        licences = os.path.join(self.generators_folder, "licenses")
+        self.collect_licences(licences)
         # The rest of generate() is only needed for GUI/desktop builds
         if "QTPATH" not in os.environ:
             return
@@ -139,7 +143,61 @@ class MuhrecRecipe(ConanFile):
             dst,
             dirs_exist_ok=True,
             )
+        # Licence texts of the software in the installers (licences/README.md)
+        licence_folders = [os.path.join(dst, "licenses")]
+        if self.settings.os == "Macos":
+            licence_folders.append(os.path.join(self.framework_folder_imageviewer, "..", "Resources", "licenses"))
+        for folder in licence_folders:
+            rmdir(self, folder)
+            shutil.copytree(licences, folder)
         copy(self, "viewer_icon.svg", os.path.join(self.source_folder, "applications", "imageviewer","resources"), dst)
+
+    def collect_licences(self, folder):
+        """Licence texts of the third-party software in the installers and wheels, one subfolder each, and an overview
+        (THIRD_PARTY.md). See licences/README.md; tools/check_licences.py compares them with the shipped libraries."""
+        rmdir(self, folder)
+        rows = []
+        for dep in self.dependencies.host.values():
+            name = dep.ref.name
+            licence = dep.license or "see folder"
+            if not isinstance(licence, str):
+                licence = ", ".join(licence)
+            source = os.path.join(dep.package_folder, "licenses")
+            if not os.path.isdir(source) or not os.listdir(source):
+                if name not in ("nicorelib", "niguilib"):
+                    raise ConanException(f"The package {dep.ref} has no licence texts (licences/README.md)")
+                # A local checkout (conan editable add): the same licence as imagingsuite
+                source = None
+                copy(self, "LICENSE", self.source_folder, os.path.join(folder, name))
+            if source:
+                shutil.copytree(source, os.path.join(folder, name))
+            rows.append((name, str(dep.ref.version), licence, dep.homepage or dep.url or ""))
+
+        fdk = os.path.join(self.source_folder, "frameworks", "tomography", "Backprojectors", "FDKBackProjectors")
+        copy(self, "LICENSE.TXT", fdk, os.path.join(folder, "plastimatch"))
+        rows.append(("plastimatch", "", "Plastimatch Software License 1.0", "https://plastimatch.org"))
+
+        if self.options.gui:
+            texts = os.path.join(self.source_folder, "licences")
+            shutil.copytree(os.path.join(texts, "qt"), os.path.join(folder, "qt"))
+            shutil.copy(os.path.join(self.source_folder, "LICENSE"), os.path.join(folder, "qt", "GPL-3.0.txt"))
+            sbom = os.path.join(os.environ.get("QTPATH", ""), "sbom")
+            for module in ("qtbase", "qtsvg", "qtcharts"):
+                if not copy(self, f"{module}-*.spdx", sbom, os.path.join(folder, "qt"), excludes="*.source.spdx"):
+                    self.output.warning(f"No list of the parts of {module} in {sbom}: do not distribute this build")
+            rows.append(("qt", "", "LGPL-3.0-only; Qt Charts: GPL-3.0-only", "https://www.qt.io"))
+            if self.settings.os != "Macos":
+                shutil.copytree(os.path.join(texts, "icu"), os.path.join(folder, "icu"))
+                rows.append(("icu", "", "Unicode-3.0", "https://icu.unicode.org"))
+
+        text = "# Third-party software\n\n"
+        text += "MuhRec and pymuhrec are free software (GPL-3.0-only, https://github.com/neutronimaging/imagingsuite).\n"
+        text += "They contain or were built with the software below. The licence texts are in the folder of the same name.\n\n"
+        text += "| Name | Version | Licence | Home page |\n|---|---|---|---|\n"
+        for row in sorted(rows):
+            text += "| " + " | ".join(row) + " |\n"
+        text += "\nThe FDK back-projectors are a modified version of code from Plastimatch.\n"
+        save(self, os.path.join(folder, "THIRD_PARTY.md"), text)
 
     def build(self):
         cmake = CMake(self)

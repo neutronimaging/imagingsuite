@@ -1,11 +1,13 @@
 [build-system]
-requires = ["scikit-build-core>=0.10", "setuptools-scm"]
+requires = ["scikit-build-core>=0.11", "setuptools-scm"]
 build-backend = "scikit_build_core.build"
 
 [project]
 name = "pymuhrec"
 authors = [{name = "Anders Kaestner"}]
 description = "pymuhrec package"
+license = "GPL-3.0-only"
+license-files = ["LICENSE"]
 dynamic = ["version"]
 dependencies = [
     "numpy",
