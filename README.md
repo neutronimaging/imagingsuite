@@ -84,4 +84,4 @@ checks that MuhRec got their libraries. The GitHub workflow *Build with library 
 Windows with the branches of your choice, to test a change across the repositories before anything is merged.
 
 This needs NICoreLib newer than 4.6.4 and NIGUILib newer than 4.6.0 as checkouts (older recipes do not describe their
-folders). Tested on macOS; Linux and Windows are to be confirmed. Do not release from such a build.
+folders). Tested on all three platforms. Do not release from such a build.

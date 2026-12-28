@@ -7,10 +7,10 @@ on:
   workflow_dispatch:
     inputs:
       nicorelib_ref:
-        description: 'NICoreLib branch, tag or commit'
+        description: 'NICoreLib branch'
         default: 'master'
       niguilib_ref:
-        description: 'NIGUILib branch, tag or commit'
+        description: 'NIGUILib branch'
         default: 'main'
   pull_request: # only when this job itself changes
     branches:
@@ -50,18 +50,20 @@ jobs:
         path: imagingsuite
         fetch-depth: 0
 
+    # Only branches of the two repositories (refs/heads/): a commit or pull request could hold code of anybody, and code
+    # that runs here could reach the build cache of master
     - name: Checkout NICoreLib
       uses: actions/checkout@v6
       with:
         repository: neutronimaging/NICoreLib
-        ref: ${{ inputs.nicorelib_ref || 'master' }}
+        ref: refs/heads/${{ inputs.nicorelib_ref || 'master' }}
         path: NICoreLib
 
     - name: Checkout NIGUILib
       uses: actions/checkout@v6
       with:
         repository: neutronimaging/NIGUILib
-        ref: ${{ inputs.niguilib_ref || 'main' }}
+        ref: refs/heads/${{ inputs.niguilib_ref || 'main' }}
         path: NIGUILib
 
     - name: Checkout TestData
