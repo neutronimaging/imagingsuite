@@ -8,9 +8,6 @@
 #include <ReconException.h>
 #include <functional>
 #include <tuple>
-#ifdef OMP
-#include <omp.h>
-#endif
 #include <math/mathconstants.h>
 
 WaveletRingClean::WaveletRingClean(kipl::interactors::InteractionBase *interactor) :
@@ -117,55 +114,6 @@ int WaveletRingClean::ProcessSingle(kipl::base::TImage<float,3> & img, std::map<
 
 
 }
-
-int WaveletRingClean::ProcessParallel(kipl::base::TImage<float,3> & img, std::map<std::string, std::string> & UNUSED(coeff))
-{
-    std::vector<size_t> dims={img.Size(0), img.Size(2)};
-	bool fail=false;
-    int N=static_cast<int>(img.Size(1));
-
-#if defined (OMP)
-    omp_set_max_threads(nMaxThreads);
-#endif
-
-	#pragma omp parallel
-	{
-		kipl::base::TImage<float,2> sinogram;
-        ImagingAlgorithms::StripeFilter *filter=nullptr;
-		try {
-			filter=new ImagingAlgorithms::StripeFilter(dims,m_sWName,m_nDecNum, m_fSigma);
-		}
-		catch (kipl::base::KiplException &e) {
-			#pragma omp critical
-			{
-				logger(kipl::logging::Logger::LogError,e.what());
-				fail=true;
-			}
-		}
-        if (!fail)
-        {
-			#pragma omp for
-            for (int j=0; j<N; j++)
-			{
-                ++m_nCounter;
-                UpdateStatus(static_cast<float>(j)/static_cast<float>(N),"Wavelet ring clean (OMP)");
-				std::cout<<"Processing sinogram "<<j<<std::endl;
-				ExtractSinogram(img,sinogram,j);
-
-                filter->process(sinogram);
-
-				InsertSinogram(sinogram,img,j);
-			}
-			delete filter;
-		}
-	}
-
-	if (fail) {
-		throw ReconException("Failed to process the projections using stripe filter.",__FILE__,__LINE__);
-	}
-	return 0;
-}
-
 
 int WaveletRingClean::ProcessParallelStd(kipl::base::TImage<float,3> & img)
 {

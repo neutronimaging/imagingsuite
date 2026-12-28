@@ -277,7 +277,6 @@ void FDKbp_single::getProjMatrix(float angles, float *nrm, float *proj_matrix)
     // -------  Build Projection Geometry Matrix = intrinsic * extrinsic
     int i,j,k;
 
-//#pragma omp parallel for
     for (i = 0; i < 3; ++i)
     {
         for (j = 0; j < 4; ++j)
@@ -442,7 +441,6 @@ void FDKbp_single::project_volume_onto_image_c(kipl::base::TImage<float, 2> &cbi
     //        cbi->img[i] *= scale;		// User scaling
     //        }
 
-//#pragma omp parallel for
     for (size_t i=0; i<cbi.Size(0)*cbi.Size(1); ++i)
     {
         cbi[i] *=sad_sid_2; 	// Speedup trick re: Kachelsreiss
@@ -478,7 +476,6 @@ void FDKbp_single::project_volume_onto_image_c(kipl::base::TImage<float, 2> &cbi
     //        }
 
     // Precompute partial projections here
-//#pragma omp parallel for
     for (size_t i = 0; i < volume.Size(0); ++i)
     {
         float x = static_cast<float> (origin[0] + i * spacing[0]);
@@ -487,7 +484,6 @@ void FDKbp_single::project_volume_onto_image_c(kipl::base::TImage<float, 2> &cbi
         xip[i*3+2] = x *  proj_matrix[8];
     }
 
-//#pragma omp parallel for
     for (size_t j = 0; j < volume.Size(1); ++j)
     {
         float y = static_cast<float> (origin[1] + j * spacing[1]);
@@ -498,7 +494,6 @@ void FDKbp_single::project_volume_onto_image_c(kipl::base::TImage<float, 2> &cbi
 
     float cor_tilted;
 
-//#pragma omp parallel for
     for (size_t k = 0; k < volume.Size(2); ++k)
     {
         float z = static_cast<float> (origin[2] + k * spacing[2]);
@@ -661,7 +656,6 @@ void FDKbp_single::project_volume_onto_image_c2(kipl::base::TImage<float, 2> &cb
     //        cbi->img[i] *= scale;		// User scaling
     //        }
 
-//#pragma omp parallel for
     for (size_t i=0; i<cbi.Size(0)*cbi.Size(1); ++i)
     {
         cbi[i] *=sad_sid_2; 	// Speedup trick re: Kachelsreiss
@@ -674,7 +668,6 @@ void FDKbp_single::project_volume_onto_image_c2(kipl::base::TImage<float, 2> &cb
     std::vector<kipl::base::coords3Df> zip(volume.Size(2));
 
     // Precompute partial projections here
-//#pragma omp parallel for
     for (size_t i = 0; i < volume.Size(0); ++i)
     {
         float x = static_cast<float> (origin.x + i * spacing.x);
@@ -683,7 +676,6 @@ void FDKbp_single::project_volume_onto_image_c2(kipl::base::TImage<float, 2> &cb
         xip[i].z = x *  proj_matrix[8];
     }
 
-//#pragma omp parallel for
     for (size_t j = 0; j < volume.Size(1); ++j)
     {
         float y = static_cast<float> (origin.y + j * spacing.y);
@@ -694,7 +686,6 @@ void FDKbp_single::project_volume_onto_image_c2(kipl::base::TImage<float, 2> &cb
 
     float cor_tilted;
 
-//#pragma omp parallel for
     for (size_t k = 0; k < volume.Size(2); ++k)
     {
         float z = static_cast<float> (origin.z + k * spacing.z);
@@ -832,7 +823,6 @@ void FDKbp_single::project_volume_onto_image_stl(kipl::base::TImage<float, 2> &c
     sad_sid_2 = (mConfig.ProjectionInfo.fSOD * mConfig.ProjectionInfo.fSOD) / (mConfig.ProjectionInfo.fSDD * mConfig.ProjectionInfo.fSDD);
 
 
-//#pragma omp parallel for
     for (size_t i=0; i<cbi.Size(0)*cbi.Size(1); ++i)
     {
         cbi[i] *=sad_sid_2; 	// Speedup trick re: Kachelsreiss

@@ -61,7 +61,6 @@ int GammaSpotCleanModule::ProcessCore(kipl::base::TImage<float,3> & img, std::ma
     return ProcessSingle(img);
 #else
     return ProcessSingle(img);
-    //return ProcessParallel(img);
 #endif
 
     return 0;
@@ -116,29 +115,6 @@ int GammaSpotCleanModule::ProcessSingle(kipl::base::TImage<float,3> & /*img*/)
 //        memcpy(proj.GetDataPtr(),img.GetLinePtr(0,i),proj.Size()*sizeof(float));
 //        cleaner.Process(proj);
 //        memcpy(img.GetLinePtr(0,i),proj.GetDataPtr(),proj.Size()*sizeof(float));
-//    }
-
-    return 0;
-}
-
-int GammaSpotCleanModule::ProcessParallel(kipl::base::TImage<float,3> & /*img*/)
-{
-//    const int N = static_cast<int>(img.Size(2));
-
-//    int i;
-//    std::clog<<"Starting parallel processing"<<std::endl;
-//#pragma omp parallel
-//    {
-//        kipl::base::TImage<float,2> proj(img.Dims());
-//        ImagingAlgorithms::GammaClean cleaner;
-//        cleaner.Configure(m_fSigma,m_fThreshold3,m_fThreshold5,m_fThreshold7,m_nMedianSize);
-
-//#pragma omp for
-//        for (i=0; i<N; i++) {
-//            memcpy(proj.GetDataPtr(),img.GetLinePtr(0,i),proj.Size()*sizeof(float));
-//            cleaner.Process(proj);
-//            memcpy(img.GetLinePtr(0,i),proj.GetDataPtr(),proj.Size()*sizeof(float));
-//        }
 //    }
 
     return 0;
