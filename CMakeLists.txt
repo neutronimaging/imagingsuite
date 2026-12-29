@@ -248,3 +248,11 @@ add_subdirectory(frameworks/tomography/pyMuhRec)
 add_subdirectory(package/bindings/pyimgalg)
 add_subdirectory(package/bindings/pyadvancedfilters)
 
+# Licence texts of the third-party software in the wheels, collected by "conan install" (licences/README.md)
+if(SKBUILD)
+  if(NOT EXISTS "${PROJECT_SOURCE_DIR}/generators/licenses/THIRD_PARTY.md")
+    message(FATAL_ERROR "No licence texts in ${PROJECT_SOURCE_DIR}/generators: run conan install first (pyproject.toml)")
+  endif()
+  install(DIRECTORY "${PROJECT_SOURCE_DIR}/generators/licenses/" DESTINATION "${SKBUILD_METADATA_DIR}/licenses/third-party"
+          COMPONENT python)
+endif()

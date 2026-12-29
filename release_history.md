@@ -4,6 +4,8 @@ Releases 4.1 to 4.5.1 are described on https://github.com/neutronimaging/imaging
 ## Next release
 ### Installers
 1. Built with Qt Installer Framework 4.11. The installer for Mac runs on Apple silicon without Rosetta 2.
+2. The licence texts of the third-party software are included (folder `licenses` in the resources of the program), also
+   in the Python wheels.
 
 ## Release note MuhRec 4.6.1 - December 2026
 Bug fix release. It solves the two known problems of 4.6.0; both can change the gray values of reconstructions.

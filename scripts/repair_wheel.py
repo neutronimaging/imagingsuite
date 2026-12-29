@@ -255,3 +255,8 @@ if __name__ == "__main__":
     else:
         print(f"Unknown platform: {platform}", file=sys.stderr)
         sys.exit(1)
+
+    # The licence texts of the bundled libraries must be in the wheel (licences/README.md)
+    check = pathlib.Path(__file__).resolve().parent.parent / "tools" / "check_licences.py"
+    for repaired in pathlib.Path(dest_dir).glob("*.whl"):
+        subprocess.run([sys.executable, str(check), str(repaired)], check=True)
