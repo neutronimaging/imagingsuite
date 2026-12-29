@@ -25,7 +25,6 @@ protected:
     int ProcessCore(kipl::base::TImage<float,3> & img, std::map<std::string, std::string> & coeff) override;
     int ProcessCore(kipl::base::TImage<float,2> & img, std::map<std::string, std::string> & coeff) override;
     int ProcessSingle(kipl::base::TImage<float,3> & img);
-    int ProcessParallel(kipl::base::TImage<float,3> & img);
 
     float m_fSigma;
     float m_fThreshold3;

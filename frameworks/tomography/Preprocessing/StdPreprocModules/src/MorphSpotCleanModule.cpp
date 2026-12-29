@@ -265,31 +265,6 @@ int MorphSpotCleanModule::ProcessSingle(kipl::base::TImage<float,3> & img)
     return 0;
 }
 
-int MorphSpotCleanModule::ProcessParallel(kipl::base::TImage<float,3> & img)
-{
-    const int N = static_cast<int>(img.Size(2));
-
-    int i;
-    std::clog<<"Starting parallel processing"<<std::endl;
-#pragma omp parallel
-    {
-        kipl::base::TImage<float,2> proj(img.dims());
-        ImagingAlgorithms::MorphSpotClean cleaner;
-        cleaner.setCleanMethod(m_eDetectionMethod,m_eCleanMethod);
-        cleaner.setConnectivity(m_eConnectivity);
-        cleaner.setLimits(m_bClampData,m_fMinLevel,m_fMaxLevel,m_nMaxArea);
-
-#pragma omp for
-        for (i=0; i<N; i++) {
-            memcpy(proj.GetDataPtr(),img.GetLinePtr(0,i),proj.Size()*sizeof(float));
-            cleaner.process(proj,m_fThreshold,m_fSigma);
-            memcpy(img.GetLinePtr(0,i),proj.GetDataPtr(),proj.Size()*sizeof(float));
-        }
-    }
-
-    return 0;
-}
-
 int MorphSpotCleanModule::ProcessParallelByCleaner(kipl::base::TImage<float,3> & img)
 {
     // Threading done by cleaner class

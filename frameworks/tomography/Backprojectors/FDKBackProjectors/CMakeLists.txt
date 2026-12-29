@@ -42,7 +42,6 @@ set(SRC_FILES
 
         ## Not used
 #        ../../src/ramp_filter.cpp
-#        ../../src/fdk.cxx \
 #        ../../src/bowtie_correction.cxx \
 #        ../../src/delayload.cxx \
 #        ../../src/file_util.cxx \
