@@ -189,6 +189,10 @@ class MuhrecRecipe(ConanFile):
             if self.settings.os != "Macos":
                 shutil.copytree(os.path.join(texts, "icu"), os.path.join(folder, "icu"))
                 rows.append(("icu", "", "Unicode-3.0", "https://icu.unicode.org"))
+            if self.settings.os == "Windows":
+                # opengl32sw.dll of Qt's Windows package (opengl32sw-64-mesa_11_2_2)
+                shutil.copytree(os.path.join(texts, "mesa"), os.path.join(folder, "mesa"))
+                rows.append(("mesa", "11.2.2", "MIT", "https://www.mesa3d.org"))
 
         text = "# Third-party software\n\n"
         text += "MuhRec and pymuhrec are free software (GPL-3.0-only, https://github.com/neutronimaging/imagingsuite).\n"

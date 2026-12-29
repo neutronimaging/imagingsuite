@@ -34,11 +34,11 @@ LIBRARIES = [
     (r"lzma", "xz_utils"),
     (r"z|zlib1?", "zlib"),
     (r"icu(uc|data|i18n|in|dt)?", "icu"),
+    (r"opengl32sw", "mesa"),
     (r"msvcp140.*|vcruntime140.*|vcomp140|concrt140|d3dcompiler_47|dxcompiler|dxil", SYSTEM),
 ]
 # Shipped, but their licence texts are not collected yet: reported, not a failure
 OPEN = {
-    r"opengl32sw": "Mesa (MIT), software OpenGL that comes with Qt",
     r"gomp|gcc_s|stdc\+\+|gfortran|quadmath": "GCC runtime (GPL-3.0 with GCC Runtime Library Exception)",
 }
 LIBRARY_FILE = re.compile(r"^(?P<name>.+?)(\.so(\.[\d.]+)?|\.dylib|\.dll|\.pyd)$", re.IGNORECASE)

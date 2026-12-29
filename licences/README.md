@@ -12,6 +12,8 @@ their licence texts have to be shipped with it.
 - Qt (not for the wheels): the texts in `licences/qt`, the GPL and Qt's own lists of its parts (SPDX files with the
   copyright notices and licence names, from the `sbom` folder of the Qt installation).
 - ICU (comes with Qt on Linux and Windows): `licences/icu`.
+- Mesa (`opengl32sw.dll`, software OpenGL that comes with Qt on Windows): `licences/mesa/license.html`, the unmodified
+  licence page of Mesa 11.2.2, the version in Qt 6.10.3 (`opengl32sw-64-mesa_11_2_2`). Compare it when Qt is updated.
 
 | Product | Folder |
 |---|---|
