@@ -3,8 +3,12 @@
 #ifndef ISSFILTER_H_
 #define ISSFILTER_H_
 
+#include <memory>
+
 #include "StdPreprocModules_global.h"
 #include <PreprocModuleBase.h>
+
+namespace kipl { namespace utilities { class ThreadPool; } }
 
 class STDPREPROCMODULESSHARED_EXPORT ISSfilter: public PreprocModuleBase {
 public:
@@ -22,8 +26,10 @@ protected:
 	int ProcessCore(kipl::base::TImage<float,2> & img, std::map<std::string, std::string> & coeff) override;
 	int ProcessCore(kipl::base::TImage<float,3> & img, std::map<std::string, std::string> & coeff) override;
 
-	int ScaleData(kipl::base::TImage<float,2> &img);
-	int RescaleData(kipl::base::TImage<float,2> &img);
+	/// Scales a projection. With automatic scaling, slope and intercept are replaced by the values for this projection.
+	int ScaleData(kipl::base::TImage<float,2> &img, float &slope, float &intercept) const;
+	/// Reverts ScaleData, with the values it returned
+	int RescaleData(kipl::base::TImage<float,2> &img, float slope, float intercept) const;
 	float m_fTau;
 	int m_nN;
 	float m_fLambda;
@@ -37,6 +43,8 @@ protected:
 
 	bool m_bErrorCurve;
 	float *m_fErrorCurve;
+
+    std::shared_ptr<kipl::utilities::ThreadPool> m_threadPool; ///< Threads for blocks of projections, created at first use
 
 };
 

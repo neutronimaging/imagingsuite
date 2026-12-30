@@ -4,9 +4,6 @@
 #include <cstddef>
 #include <sstream>
 #include <algorithm>
-#ifdef _OPENMP
-#include <omp.h>
-#endif
 
 #include <PolynomialCorrection.h>
 #include <ImagingException.h>

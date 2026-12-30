@@ -21,6 +21,8 @@
 #include <math/image_statistics.h>
 #include <StdPreprocModules.h>
 #include <NormPlugins.h>
+#include <ISSfilter.h>
+#include <scalespace/ISSfilter2D.h>
 
 class TStdPreprocModulesTest : public QObject
 {
@@ -42,6 +44,9 @@ private Q_SLOTS:
     void testMorpSpotClean_Process();
     void testSortSpotClean_SmallBlock();
     void testSortSpotClean_Settings();
+    void testISSfilter_data();
+    void testISSfilter();
+    void testSpotClean();
 };
 
 TStdPreprocModulesTest::TStdPreprocModulesTest()
@@ -647,6 +652,106 @@ void TStdPreprocModulesTest::testSortSpotClean_Settings()
     for (size_t i=0; i<original.Size(); ++i)
         differences += results[0][i]!=results[1][i] ? 1UL : 0UL;
     QVERIFY(differences>0UL);
+}
+
+void TStdPreprocModulesTest::testISSfilter_data()
+{
+    QTest::addColumn<bool>("scale");
+    QTest::addColumn<bool>("autoScale");
+    QTest::newRow("not scaled")          << false << false;
+    QTest::newRow("slope and intercept") << true  << false;
+    QTest::newRow("automatic")           << true  << true;
+}
+
+// Every projection is filtered on its own: the same result for a block of projections, for single projections and with the
+// filter of kipl. The projections have different gray levels, automatic scaling must use the values of the right one.
+void TStdPreprocModulesTest::testISSfilter()
+{
+    QFETCH(bool,scale);
+    QFETCH(bool,autoScale);
+    const size_t cols = 67UL, rows = 23UL, count = 48UL, N = cols*rows;
+
+    ISSfilter module;
+    ReconConfig config("");
+    auto parameters = module.GetParameters();
+    parameters["N"]         = "5";
+    parameters["tau"]       = "0.02";
+    parameters["lambda"]    = "1";
+    parameters["alpha"]     = "0.25";
+    parameters["scaledata"] = scale ? "true" : "false";
+    parameters["autoscale"] = autoScale ? "true" : "false";
+    parameters["slope"]     = "0.5";
+    parameters["intercept"] = "0.25";
+    QCOMPARE(module.Configure(config,parameters),0);
+
+    kipl::base::TImage<float,3> volume({cols,rows,count});
+    for (size_t i=0; i<volume.Size(); ++i)
+        volume[i] = static_cast<float>(1UL+i/N)*(1.0f+0.3f*static_cast<float>((i*7919UL)%101UL)/101.0f);
+    auto original = volume;
+    original.Clone();
+
+    std::map<std::string,std::string> coeff;
+    module.Process(volume,coeff);
+
+    size_t changed = 0UL;
+    for (size_t j=0; j<count; ++j)
+    {
+        kipl::base::TImage<float,2> single({cols,rows}), reference({cols,rows});
+        std::copy_n(original.GetDataPtr()+j*N,N,single.GetDataPtr());
+        std::copy_n(original.GetDataPtr()+j*N,N,reference.GetDataPtr());
+
+        module.Process(single,coeff);
+
+        float slope = scale ? 0.5f : 1.0f, intercept = scale ? 0.25f : 0.0f;
+        if (autoScale)
+        {
+            const auto stats = kipl::math::statistics(reference.GetDataPtr(),N);
+            intercept = -static_cast<float>(stats.first);
+            slope     = 1.0f/static_cast<float>(stats.second);
+        }
+        for (size_t i=0; i<N; ++i)
+            reference[i] = reference[i]*slope+intercept;
+        akipl::scalespace::ISSfilter<float> filter;
+        filter.Process(reference,0.02f,1.0f,0.25f,5);
+
+        for (size_t i=0; i<N; ++i)
+        {
+            const std::string label = "pixel "+std::to_string(i)+", projection "+std::to_string(j);
+            const float value = volume[i+j*N];
+            QVERIFY2(value==single[i],label.c_str());
+            QVERIFY2(std::fabs(value-(reference[i]-intercept)/slope)<=1.0e-5f*static_cast<float>(count),label.c_str());
+            changed += value!=original[i+j*N] ? 1UL : 0UL;
+        }
+    }
+    QVERIFY(changed>volume.Size()/2UL);
+}
+
+// The old spot cleaning is not in the module list but can be loaded by its name
+void TStdPreprocModulesTest::testSpotClean()
+{
+    char application[] = "muhrec", name[] = "SpotClean";
+    auto module = static_cast<PreprocModuleBase *>(GetModule(application,name,nullptr));
+    QVERIFY(module!=nullptr);
+    QCOMPARE(module->ModuleName(),std::string("SpotClean"));
+
+    const size_t cols = 64UL, rows = 40UL, spot = 20UL*cols+30UL;
+    kipl::base::TImage<float,2> img({cols,rows});
+    for (size_t i=0; i<img.Size(); ++i)
+        img[i] = 1.0f+0.01f*static_cast<float>((i*7919UL)%101UL)/101.0f;
+    img[spot] = 5.0f;
+    auto original = img;
+    original.Clone();
+
+    ReconConfig config("");
+    std::map<std::string,std::string> coeff;
+    module->Configure(config,coeff);
+    module->Process(img,coeff);
+
+    QVERIFY(std::fabs(img[spot]-1.005f)<0.01f);
+    for (size_t i=0; i<img.Size(); ++i)
+        if (i!=spot)
+            QVERIFY(std::fabs(img[i]-original[i])<0.011f);
+    Destroy(application,module);
 }
 
 #ifdef __APPLE__
