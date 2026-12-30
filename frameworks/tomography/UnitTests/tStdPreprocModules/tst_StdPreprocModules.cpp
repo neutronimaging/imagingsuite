@@ -164,6 +164,10 @@ struct NormData
             projections[i] = 20.0f+static_cast<float>((i*104729UL)%4999UL)+0.375f;
             if (i%41UL==7UL)
                 projections[i] = i%2UL ? 0.0f : -2.5f;
+            if (i%3UL==1UL)
+                projections[i] = std::floor(projections[i]); // the look-up table has integers
+            if (i%499UL==3UL)
+                projections[i] = 0.25f+static_cast<float>(i%2UL); // little signal
             if (i%997UL==11UL)
                 projections[i] = 70000.0f; // above the range of the table
         }
@@ -173,7 +177,7 @@ struct NormData
     kipl::base::TImage<float,3> projections;
 };
 
-// The calculation of the modules for one pixel
+// The calculation of the modules for one pixel. The look-up table must not change the result.
 float normalizedPixel(const NormCase &c, const NormData &data, size_t pixel, size_t projection)
 {
     const float dark  = c.useDC ? data.dark[pixel] : 0.0f;
@@ -195,15 +199,6 @@ float normalizedPixel(const NormCase &c, const NormData &data, size_t pixel, siz
     }
 
     const float logFlat = !c.useOB || flat<=0.0f ? 0.0f : std::log(flat/normFlatDose);
-    if (c.useLUT)
-    {
-        // The table has the logarithm of the integers up to 65535, and 0 for 0
-        const float rounded = std::floor(std::min(std::max(value,0.0f),65535.0f)+0.5f);
-        const float logValue = std::log(std::max(rounded,1.0f));
-        // Without open beam relative to the dose of the first projection
-        const float logDose = std::log(dose)-(c.useOB ? 0.0f : std::log(doseOf(0UL)));
-        return logFlat-logValue+logDose;
-    }
     return value<=0.0f ? 0.0f : logFlat-std::log(value)+std::log(dose);
 }
 
@@ -300,6 +295,17 @@ void TStdPreprocModulesTest::testNormModules()
         }
 
         const auto result = run();
+        if (c.useLUT)
+        {
+            NormCase direct = c;
+            direct.useLUT = false;
+            const auto other = c.logarithm ? runNorm<FullLogNorm>(direct,data) : runNorm<FullNorm>(direct,data);
+            size_t differences = 0UL;
+            for (size_t i=0; i<result.Size(); ++i)
+                differences += result[i]!=other[i] ? 1UL : 0UL;
+            QCOMPARE(differences,0UL);
+        }
+
         const size_t N = data.flat.Size();
         for (size_t j=0; j<normDoses.size(); ++j)
             for (size_t i=0; i<N; ++i)

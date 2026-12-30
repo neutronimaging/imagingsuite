@@ -1,8 +1,10 @@
 //<LICENSE>
 
 #include <algorithm>
+#include <cmath>
 #include <memory>
 #include <thread>
+#include <vector>
 
 #include "../include/StdPreprocModules_global.h"
 
@@ -69,6 +71,46 @@ void forProjections(std::shared_ptr<kipl::utilities::ThreadPool> &pool, kipl::ba
         process(0,count);
     else
         threads(pool).parallel_for(0,count,perTask,process);
+}
+
+/// Replaces the pixels begin..end-1 by flat-log(pixel-dark)+dose. Pixels without signal become 0.
+/// @param flat logarithm of the open beam image, nullptr if there is none
+/// @param dark dark current image, nullptr if there is none
+/// @param logarithm calculates the logarithm of a positive float
+template <typename F>
+void minusLog(float *img, const float *flat, const float *dark, int begin, int end, float dose, const F &logarithm)
+{
+    for (int i=begin; i<end; ++i)
+    {
+        const float pixel = dark!=nullptr ? img[i]-dark[i] : img[i];
+        if (pixel<=0.0f)
+            img[i] = 0.0f;
+        else
+            img[i] = flat!=nullptr ? flat[i]-logarithm(pixel)+dose : -logarithm(pixel)+dose;
+    }
+}
+
+/// As above, with the logarithm from a table if there is one. The result is the same with and without table.
+/// @param table logarithms of 0,1,2,...; other pixel values are calculated. Can be empty.
+void minusLog(float *img, const float *flat, const float *dark, int begin, int end, float dose, const std::vector<float> &table)
+{
+    if (table.empty())
+    {
+        minusLog(img,flat,dark,begin,end,dose,[](float x) { return std::log(x); });
+        return;
+    }
+
+    const float *values = table.data();
+    const float size    = static_cast<float>(table.size());
+    minusLog(img,flat,dark,begin,end,dose,[values,size](float x) {
+        if (x<size)
+        {
+            const int index = static_cast<int>(x);
+            if (static_cast<float>(index)==x)
+                return values[index];
+        }
+        return std::log(x);
+    });
 }
 
 }
@@ -325,8 +367,7 @@ std::map<std::string, std::string> NormBase::GetParameters()
 
 //-------------------------------------------------
 FullLogNorm::FullLogNorm() :
-		NormBase("FullLogNorm"),
-		LUT(1<<16,0.0f,(1<<16)-1)
+		NormBase("FullLogNorm")
 {
 
 }
@@ -338,6 +379,15 @@ FullLogNorm::~FullLogNorm()
 int FullLogNorm::Configure(ReconConfig config, std::map<std::string, std::string> parameters)
 {
 	NormBase::Configure(config,parameters);
+
+    m_logTable.clear();
+    if (bUseLUT)
+    {
+        m_logTable.resize(1UL<<16); // all values of 16-bit images
+        for (size_t i=0; i<m_logTable.size(); ++i)
+            m_logTable[i] = std::log(static_cast<float>(i));
+    }
+
 	return 0;
 }
 
@@ -451,43 +501,9 @@ int FullLogNorm::ProcessCore(kipl::base::TImage<float,2> & img, std::map<std::st
 		throw ReconException(msg.str(),__FILE__, __LINE__);
 	}
 
-    if (bUseLUT == true) {
-		forBlocks(m_threadPool,N,[&](int begin, int end) {
-			if (nDCCount!=0) {
-				for (int i=begin; i<end; i++)
-					pImg[i]=pImg[i]-pDark[i];
-			}
-
-			LUT.InPlace(pImg+begin,static_cast<size_t>(end-begin));
-
-			for (int i=begin; i<end; i++)
-				pImg[i]=pFlat[i]-pImg[i]+cLogDose;
-		});
-	}
-	else {
-		if (nDCCount!=0) {
-			forBlocks(m_threadPool,N,[&](int begin, int end) {
-				for (int i=begin; i<end; i++) {
-					float fProjPixel=(pImg[i]-pDark[i]);
-					if (fProjPixel<=0)
-						pImg[i]=0;
-					else
-	                    pImg[i]=pFlat[i]-log(fProjPixel)+cLogDose;
-				}
-			});
-		}
-		else {
-			forBlocks(m_threadPool,N,[&](int begin, int end) {
-				for (int i=begin; i<end; i++) {
-					float fProjPixel=pImg[i];
-					if (fProjPixel<=0)
-						pImg[i]=0;
-					else
-	                    pImg[i]=pFlat[i]-log(fProjPixel)+cLogDose;
-				}
-			});
-		}
-	}
+    forBlocks(m_threadPool,N,[&](int begin, int end) {
+        minusLog(pImg,pFlat,nDCCount!=0 ? pDark : nullptr,begin,end,cLogDose,m_logTable);
+    });
 
 	return 0;
 }
@@ -534,89 +550,12 @@ int FullLogNorm::ProcessCore(kipl::base::TImage<float,3> & img, std::map<std::st
         throw ReconException(msg.str(),__FILE__, __LINE__);
     }
 
-    float *pFlat=mFlatField.GetDataPtr();
-    float *pDark=mDark.GetDataPtr();
+    const float *pFlat = nOBCount!=0 ? mFlatField.GetDataPtr() : nullptr;
+    const float *pDark = nDCCount!=0 ? mDark.GetDataPtr() : nullptr;
 
-	if (bUseLUT) {
-        forProjections(m_threadPool,img,[&](float *pImg, int j) {
-			float dose=nDose !=1 ? doselist[j] : doselist[0];
-
-			if (nDCCount!=0) {
-				for (int i=0; i<N; i++) {
-					pImg[i]=pImg[i]-pDark[i];
-				}
-			}
-			LUT.InPlace(pImg,N);
-			
-			if (nOBCount!=0) {
-				for (int i=0; i<N; i++) {
-					pImg[i]=pFlat[i]-pImg[i]+dose;
-				}
-			}
-			else {
-				dose-=doselist[0];
-				for (int i=0; i<N; i++) {
-					pImg[i]=-pImg[i]+dose;
-				}
-			}
-		});
-	}
-	else {
-		if (nDCCount!=0) {
-			if (nOBCount!=0) {
-                     forProjections(m_threadPool,img,[&](float *pImg, int j) {
-						float dose=nDose !=1 ? doselist[j] : doselist[0];
-						
-						for (int i=0; i<N; i++) {
-							float fProjPixel=(pImg[i]-pDark[i]);
-                            if (fProjPixel<=0.0f)
-                                pImg[i]=0.0f;
-							else
-								pImg[i]=pFlat[i]-log(fProjPixel)+dose;
-						}
-					});
-			}
-			else {
-                forProjections(m_threadPool,img,[&](float *pImg, int j) {
-					float dose=nDose !=1 ? doselist[j] : doselist[0];
-					
-					for (int i=0; i<N; i++) {
-						float fProjPixel=(pImg[i]-pDark[i]);
-                        if (fProjPixel<=0.0f)
-                            pImg[i]=0.0f;
-						else
-							pImg[i]=-log(fProjPixel)+dose;
-					}
-				});
-			}
-		}
-		else {
-			if (nOBCount!=0) {
-                forProjections(m_threadPool,img,[&](float *pImg, int j) {
-					float dose=nDose !=1 ? doselist[j] : doselist[0];
-					for (int i=0; i<N; i++) {
-						float fProjPixel=(pImg[i]);
-                        if (fProjPixel<=0.0f)
-                            pImg[i]=0.0f;
-						else
-							pImg[i]=pFlat[i]-log(fProjPixel)+dose;
-					}	
-				});
-			}
-			else {
-                forProjections(m_threadPool,img,[&](float *pImg, int j) {
-					float dose=nDose !=1 ? doselist[j] : doselist[0];
-					for (int i=0; i<N; i++) {
-						float fProjPixel=(pImg[i]);
-                        if (fProjPixel<=0.0f)
-                            pImg[i]=0.0f;
-						else
-							pImg[i]=-log(fProjPixel)+dose;
-					}	
-				});
-			}
-		}
-	}
+    forProjections(m_threadPool,img,[&](float *pImg, int j) {
+        minusLog(pImg,pFlat,pDark,0,N,nDose!=1 ? doselist[j] : doselist[0],m_logTable);
+    });
 
     return 0;
 }
