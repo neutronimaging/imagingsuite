@@ -18,9 +18,7 @@ public:
 	virtual ~MultiProjectionBPparallel(void);
 protected:
 	virtual void BackProject();
-    void BackProjectOpenMP();
-    void BackProjectSTL();
-    void BackProjectSTL(int first, int last);
+    void BackProjectLines(int first, int last); ///< Back-projects the lines first to last-1, counted from 1
 
 };
 

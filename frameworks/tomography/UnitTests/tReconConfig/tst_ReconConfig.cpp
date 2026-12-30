@@ -122,7 +122,7 @@ void ReconConfigTests::testCLIArgs()
         "system:loglevel=error",
         "system:validate=false",
         "system:maxthreads=123",
-        "system:threadmethod=threadingSTL"
+        "system:threadmethod=threadingOpenMP" // Setting of earlier versions, ignored
     };
 
     config.GetCommandLinePars(argsystem);
@@ -130,7 +130,7 @@ void ReconConfigTests::testCLIArgs()
     QCOMPARE(config.System.eLogLevel,     kipl::logging::Logger::LogError);
     QCOMPARE(config.System.bValidateData, false);
     QCOMPARE(config.System.nMaxThreads,   123UL);
-    QCOMPARE(config.System.eThreadMethod, kipl::base::threadingSTL); 
+    QVERIFY(config.WriteXML().find("threadmethod")==std::string::npos);
 
     std::string filemask = "/home/tester/proj_####.fits";
     kipl::strings::filenames::CheckPathSlashes(filemask,false); 
