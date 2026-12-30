@@ -56,18 +56,19 @@ jobs:
       if: runner.os == 'macOS' && runner.arch == 'ARM64'
       run: brew install sse2neon
 
-      # macOS only: cibuildwheel runs on the runner itself, so its Conan home (~/.conan2) can be cached
-      # directly. Linux builds inside the manylinux container (would need a mounted Conan home); Windows
-      # downloads its dependencies (conan-config compatibility plugin), so a cache would not help there.
-    - name: Restore Conan cache (macOS)
+      # macOS: cibuildwheel runs on the runner itself, so its Conan home is ~/.conan2. Linux: it builds inside the
+      # manylinux container, which sees the runner's files under /host; the Conan home is a folder of the runner (CONAN_HOME
+      # in the build step). The key names the image of pyproject.toml, because the packages depend on its glibc: change
+      # both together. Windows downloads its dependencies (conan-config compatibility plugin), so a cache would not help.
+    - name: Restore Conan cache (Linux, macOS)
       id: conan-cache
-      if: runner.os == 'macOS'
+      if: runner.os != 'Windows'
       uses: actions/cache/restore@v5
       with:
-        path: ~/.conan2
-        key: conan-wheels-${{ matrix.os }}-${{ runner.arch }}-${{ hashFiles('conanfile.py', 'profiles/**', 'conan-config/**') }}
+        path: ${{ runner.os == 'Linux' && format('{0}/conan-wheels', runner.temp) || '~/.conan2' }}
+        key: conan-wheels-${{ runner.os == 'Linux' && 'manylinux_2_28' || matrix.os }}-${{ runner.arch }}-${{ hashFiles('conanfile.py', 'profiles/**', 'conan-config/**') }}
         restore-keys: |
-          conan-wheels-${{ matrix.os }}-${{ runner.arch }}-
+          conan-wheels-${{ runner.os == 'Linux' && 'manylinux_2_28' || matrix.os }}-${{ runner.arch }}-
 
       # Pull requests build one Python version (3.12) to save time; master and manual runs build all
       # versions from pyproject.toml ([tool.cibuildwheel] build).
@@ -79,19 +80,27 @@ jobs:
           export CIBW_BUILD="cp312-*"
           echo "Pull request: building Python 3.12 wheels only (CIBW_BUILD=$CIBW_BUILD)"
         fi
+        if [ "$RUNNER_OS" = "Linux" ]; then # passed to the container by environment-pass in pyproject.toml
+          export CONAN_HOME="/host$RUNNER_TEMP/conan-wheels"
+        fi
         python -m cibuildwheel --output-dir wheelhouse .
 
-    - name: Clean Conan package build folders (macOS)
-      if: runner.os == 'macOS' && steps.cibuildwheel.outcome == 'success' && steps.conan-cache.outputs.cache-hit != 'true'
+    - name: Clean Conan package build folders (Linux, macOS)
+      if: runner.os != 'Windows' && steps.cibuildwheel.outcome == 'success' && steps.conan-cache.outputs.cache-hit != 'true'
+      shell: bash
       run: |
+        if [ "$RUNNER_OS" = "Linux" ]; then # written by root in the container
+          export CONAN_HOME="$RUNNER_TEMP/conan-wheels"
+          sudo chown -R "$(id -u):$(id -g)" "$CONAN_HOME"
+        fi
         python -m pip install -q conan
         conan cache clean "*"
 
-    - name: Save Conan cache (macOS)
-      if: runner.os == 'macOS' && steps.cibuildwheel.outcome == 'success' && steps.conan-cache.outputs.cache-hit != 'true'
+    - name: Save Conan cache (Linux, macOS)
+      if: runner.os != 'Windows' && steps.cibuildwheel.outcome == 'success' && steps.conan-cache.outputs.cache-hit != 'true'
       uses: actions/cache/save@v5
       with:
-        path: ~/.conan2
+        path: ${{ runner.os == 'Linux' && format('{0}/conan-wheels', runner.temp) || '~/.conan2' }}
         key: ${{ steps.conan-cache.outputs.cache-primary-key }}
 
     - name: Upload wheels
