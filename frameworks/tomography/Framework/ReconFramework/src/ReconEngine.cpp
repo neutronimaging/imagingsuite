@@ -545,7 +545,7 @@ int ReconEngine::Process(const std::vector<size_t>  &roi)
             module->GetModule()->Process(projection,parameters);
 		}
 
-		m_BackProjector->GetModule()->Process(projection, fAngle, fWeight,m_ProjectionList.size()<(i+1));
+		m_BackProjector->GetModule()->Process(projection, fAngle, fWeight,m_ProjectionList.size()==(i+1));
 	}
 
     if (m_bCancel==true)
