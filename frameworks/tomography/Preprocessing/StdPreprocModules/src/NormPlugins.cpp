@@ -1,6 +1,8 @@
 //<LICENSE>
 
-#include <atomic>
+#include <algorithm>
+#include <memory>
+#include <thread>
 
 #include "../include/StdPreprocModules_global.h"
 
@@ -9,6 +11,7 @@
 #include <math/median.h>
 #include <strings/miscstring.h>
 #include <strings/filenames.h>
+#include <utilities/threadpool.h>
 
 #include <ReconException.h>
 #include <ProjectionReader.h>
@@ -18,6 +21,57 @@
 #include <ParameterHandling.h>
 
 #include "../include/NormPlugins.h"
+
+namespace {
+
+/// Pixels per task. A task has to take much longer than its hand-over to a thread.
+const size_t blockSize = 32768;
+
+/// The threads are created when they are needed for the first time, one per core
+kipl::utilities::ThreadPool & threads(std::shared_ptr<kipl::utilities::ThreadPool> &pool)
+{
+    if (!pool)
+        pool = std::make_shared<kipl::utilities::ThreadPool>(std::max(1u, std::thread::hardware_concurrency()));
+
+    return *pool;
+}
+
+/// Calls f(begin, end) for blocks of the pixels 0..N-1, in parallel if there is more than one block. The blocks do not
+/// depend on the number of threads.
+template <typename F>
+void forBlocks(std::shared_ptr<kipl::utilities::ThreadPool> &pool, int N, F f)
+{
+    if (static_cast<size_t>(N) <= blockSize)
+    {
+        f(0,N);
+        return;
+    }
+
+    threads(pool).parallel_for(0,static_cast<size_t>(N),blockSize,[&f](size_t begin, size_t end) {
+        f(static_cast<int>(begin),static_cast<int>(end));
+    });
+}
+
+/// Calls f(pixels, j) for each projection j, in parallel. Small projections are processed several per task.
+template <typename F>
+void forProjections(std::shared_ptr<kipl::utilities::ThreadPool> &pool, kipl::base::TImage<float,3> &img, F f)
+{
+    const size_t pixels = std::max<size_t>(1,img.Size(0)*img.Size(1));
+    const size_t count  = img.Size(2);
+    const size_t perTask = std::max<size_t>(1,blockSize/pixels);
+
+    auto process = [&img,&f](size_t first, size_t last) {
+        for (size_t j=first; j<last; ++j)
+            f(img.GetLinePtr(0,j),static_cast<int>(j));
+    };
+
+    if (count <= perTask)
+        process(0,count);
+    else
+        threads(pool).parallel_for(0,count,perTask,process);
+}
+
+}
 
 NormBase::NormBase(std::string name) :
     PreprocModuleBase(name),
@@ -341,24 +395,26 @@ void FullLogNorm::SetReferenceImages(kipl::base::TImage<float,2> dark, kipl::bas
 	float *pDark=dark.GetDataPtr();
 
 	if (nDCCount!=0) {
-		#pragma omp parallel for
-		for (int i=0; i<N; i++) {
-			float fProjPixel=pFlat[i]-pDark[i];
-			if (fProjPixel<=0)
-				pFlat[i]=0;
-			else
-				pFlat[i]=log(fProjPixel*dose);
-		}
+		forBlocks(m_threadPool,N,[&](int begin, int end) {
+			for (int i=begin; i<end; i++) {
+				float fProjPixel=pFlat[i]-pDark[i];
+				if (fProjPixel<=0)
+					pFlat[i]=0;
+				else
+					pFlat[i]=log(fProjPixel*dose);
+			}
+		});
 	}
 	else {
-		#pragma omp parallel for
-		for (int i=0; i<N; i++) {
-			float fProjPixel=pFlat[i];
-			if (fProjPixel<=0)
-				pFlat[i]=0;
-			else
-				pFlat[i]=log(fProjPixel*dose);
-		}
+		forBlocks(m_threadPool,N,[&](int begin, int end) {
+			for (int i=begin; i<end; i++) {
+				float fProjPixel=pFlat[i];
+				if (fProjPixel<=0)
+					pFlat[i]=0;
+				else
+					pFlat[i]=log(fProjPixel*dose);
+			}
+		});
 	}
 
 	if (m_Config.ProjectionInfo.imagetype==ReconConfig::cProjections::ImageType_Proj_RepeatSinogram) {
@@ -395,40 +451,40 @@ int FullLogNorm::ProcessCore(kipl::base::TImage<float,2> & img, std::map<std::st
 	}
 
     if (bUseLUT == true) {
-		if (nDCCount!=0){
-			#pragma omp parallel for firstprivate(pImg,pDark)
-			for (int i=0; i<N; i++) {
-				pImg[i]=pImg[i]-pDark[i];
+		forBlocks(m_threadPool,N,[&](int begin, int end) {
+			if (nDCCount!=0) {
+				for (int i=begin; i<end; i++)
+					pImg[i]=pImg[i]-pDark[i];
 			}
-		}
 
-		LUT.InPlace(pImg,img.Size());
-		
-		#pragma omp parallel for firstprivate(pImg,pFlat)
-		for (int i=0; i<N; i++) {
-			pImg[i]=pFlat[i]-pImg[i]+cLogDose;
-		}
+			LUT.InPlace(pImg+begin,static_cast<size_t>(end-begin));
+
+			for (int i=begin; i<end; i++)
+				pImg[i]=pFlat[i]-pImg[i]+cLogDose;
+		});
 	}
 	else {
 		if (nDCCount!=0) {
-			#pragma omp parallel for firstprivate(pImg,pFlat,pDark)
-			for (int i=0; i<N; i++) {
-				float fProjPixel=(pImg[i]-pDark[i]);
-				if (fProjPixel<=0)
-					pImg[i]=0;
-				else
-                    pImg[i]=pFlat[i]-log(fProjPixel)+cLogDose;
-			}
+			forBlocks(m_threadPool,N,[&](int begin, int end) {
+				for (int i=begin; i<end; i++) {
+					float fProjPixel=(pImg[i]-pDark[i]);
+					if (fProjPixel<=0)
+						pImg[i]=0;
+					else
+	                    pImg[i]=pFlat[i]-log(fProjPixel)+cLogDose;
+				}
+			});
 		}
 		else {
-			#pragma omp parallel for firstprivate(pImg,pFlat)
-			for (int i=0; i<N; i++) {
-				float fProjPixel=pImg[i];
-				if (fProjPixel<=0)
-					pImg[i]=0;
-				else
-                    pImg[i]=pFlat[i]-log(fProjPixel)+cLogDose;
-			}
+			forBlocks(m_threadPool,N,[&](int begin, int end) {
+				for (int i=begin; i<end; i++) {
+					float fProjPixel=pImg[i];
+					if (fProjPixel<=0)
+						pImg[i]=0;
+					else
+	                    pImg[i]=pFlat[i]-log(fProjPixel)+cLogDose;
+				}
+			});
 		}
 	}
 
@@ -480,12 +536,8 @@ int FullLogNorm::ProcessCore(kipl::base::TImage<float,3> & img, std::map<std::st
     float *pFlat=mFlatField.GetDataPtr();
     float *pDark=mDark.GetDataPtr();
 
-    std::atomic<float> cnt;
-    cnt=0.0f;
 	if (bUseLUT) {
-		#pragma omp parallel for firstprivate(pDark, pFlat)
-        for (int j=0; j<static_cast<int>(img.Size(2)); j++) {
-			float *pImg=img.GetLinePtr(0,j);
+        forProjections(m_threadPool,img,[&](float *pImg, int j) {
 			float dose=nDose !=1 ? doselist[j] : doselist[0];
 
 			if (nDCCount!=0) {
@@ -506,15 +558,12 @@ int FullLogNorm::ProcessCore(kipl::base::TImage<float,3> & img, std::map<std::st
 					pImg[i]=-pImg[i]+dose;
 				}
 			}
-		}
+		});
 	}
 	else {
 		if (nDCCount!=0) {
 			if (nOBCount!=0) {
-                    #pragma omp parallel for firstprivate(pFlat,pDark)
-//                    for (int j=0; j<static_cast<int>(img.Size(2)) && (UpdateStatus(cnt/static_cast<int>(img.Size(2)),m_sModuleName)==false); cnt=cnt+1,++j) {
-                     for (int j=0; j<static_cast<int>(img.Size(2));++j) {
-						float *pImg=img.GetLinePtr(0,j);
+                     forProjections(m_threadPool,img,[&](float *pImg, int j) {
 						float dose=nDose !=1 ? doselist[j] : doselist[0];
 						
 						for (int i=0; i<N; i++) {
@@ -524,13 +573,10 @@ int FullLogNorm::ProcessCore(kipl::base::TImage<float,3> & img, std::map<std::st
 							else
 								pImg[i]=pFlat[i]-log(fProjPixel)+dose;
 						}
-					}
+					});
 			}
 			else {
-				#pragma omp parallel for firstprivate(pDark)
-//                for (int j=0; j<static_cast<int>(img.Size(2)) && (UpdateStatus(cnt/static_cast<int>(img.Size(2)),m_sModuleName)==false); cnt=cnt+1,++j) {
-                for (int j=0; j<static_cast<int>(img.Size(2)); ++j) {
-					float *pImg=img.GetLinePtr(0,j);
+                forProjections(m_threadPool,img,[&](float *pImg, int j) {
 					float dose=nDose !=1 ? doselist[j] : doselist[0];
 					
 					for (int i=0; i<N; i++) {
@@ -540,15 +586,12 @@ int FullLogNorm::ProcessCore(kipl::base::TImage<float,3> & img, std::map<std::st
 						else
 							pImg[i]=-log(fProjPixel)+dose;
 					}
-				}
+				});
 			}
 		}
 		else {
 			if (nOBCount!=0) {
-				#pragma omp parallel for firstprivate(pFlat)
-//                for (int j=0; j<static_cast<int>(img.Size(2)) && (UpdateStatus(cnt/static_cast<int>(img.Size(2)),m_sModuleName)==false); cnt=cnt+1,++j) {
-                for (int j=0; j<static_cast<int>(img.Size(2)); ++j) {
-					float *pImg=img.GetLinePtr(0,j);
+                forProjections(m_threadPool,img,[&](float *pImg, int j) {
 					float dose=nDose !=1 ? doselist[j] : doselist[0];
 					for (int i=0; i<N; i++) {
 						float fProjPixel=(pImg[i]);
@@ -557,13 +600,10 @@ int FullLogNorm::ProcessCore(kipl::base::TImage<float,3> & img, std::map<std::st
 						else
 							pImg[i]=pFlat[i]-log(fProjPixel)+dose;
 					}	
-				}
+				});
 			}
 			else {
-				#pragma omp parallel for
-//                for (int j=0; j<static_cast<int>(img.Size(2)) && (UpdateStatus(cnt/static_cast<int>(img.Size(2)),m_sModuleName)==false); cnt=cnt+1, ++j) {
-                for (int j=0; j<static_cast<int>(img.Size(2)); ++j) {
-					float *pImg=img.GetLinePtr(0,j);
+                forProjections(m_threadPool,img,[&](float *pImg, int j) {
 					float dose=nDose !=1 ? doselist[j] : doselist[0];
 					for (int i=0; i<N; i++) {
 						float fProjPixel=(pImg[i]);
@@ -572,7 +612,7 @@ int FullLogNorm::ProcessCore(kipl::base::TImage<float,3> & img, std::map<std::st
 						else
 							pImg[i]=-log(fProjPixel)+dose;
 					}	
-				}
+				});
 			}
 		}
 	}
@@ -650,24 +690,26 @@ void FullNorm::SetReferenceImages(kipl::base::TImage<float,2> dark, kipl::base::
     float *pDark=dark.GetDataPtr();
 
     if (nDCCount!=0) {
-        #pragma omp parallel for
-        for (int i=0; i<N; i++) {
-            float fProjPixel=pFlat[i]-pDark[i];
-            if (fProjPixel<=0.0f)
-                pFlat[i]=1.0f;
-            else
-                pFlat[i]=1.0f/(fProjPixel*dose);
-        }
+        forBlocks(m_threadPool,N,[&](int begin, int end) {
+            for (int i=begin; i<end; i++) {
+                float fProjPixel=pFlat[i]-pDark[i];
+                if (fProjPixel<=0.0f)
+                    pFlat[i]=1.0f;
+                else
+                    pFlat[i]=1.0f/(fProjPixel*dose);
+            }
+        });
     }
     else {
-        #pragma omp parallel for
-        for (int i=0; i<N; i++) {
-            float fProjPixel=pFlat[i];
-            if (fProjPixel<=0.0f)
-                pFlat[i]=1.0f;
-            else
-                pFlat[i]=1.0f/(fProjPixel*dose);
-        }
+        forBlocks(m_threadPool,N,[&](int begin, int end) {
+            for (int i=begin; i<end; i++) {
+                float fProjPixel=pFlat[i];
+                if (fProjPixel<=0.0f)
+                    pFlat[i]=1.0f;
+                else
+                    pFlat[i]=1.0f/(fProjPixel*dose);
+            }
+        });
     }
 
     if (m_Config.ProjectionInfo.imagetype==ReconConfig::cProjections::ImageType_Proj_RepeatSinogram) {
@@ -705,24 +747,26 @@ int FullNorm::ProcessCore(kipl::base::TImage<float,2> & img, std::map<std::strin
 
 
     if (nDCCount>0) {
-        #pragma omp parallel for firstprivate(pImg,pFlat,pDark)
-        for (int i=0; i<N; i++) {
-            float fProjPixel=(pImg[i]-pDark[i]);
-            if (fProjPixel<=0)
-                pImg[i]=0;
-            else
-                pImg[i]=pFlat[i]*fProjPixel*cDose;
-        }
+        forBlocks(m_threadPool,N,[&](int begin, int end) {
+            for (int i=begin; i<end; i++) {
+                float fProjPixel=(pImg[i]-pDark[i]);
+                if (fProjPixel<=0)
+                    pImg[i]=0;
+                else
+                    pImg[i]=pFlat[i]*fProjPixel*cDose;
+            }
+        });
     }
     else {
-        #pragma omp parallel for firstprivate(pImg,pFlat)
-        for (int i=0; i<N; i++) {
-            float fProjPixel=pImg[i];
-            if (fProjPixel<=0)
-                pImg[i]=0;
-            else
-                pImg[i]=pFlat[i]*fProjPixel*cDose;
-        }
+        forBlocks(m_threadPool,N,[&](int begin, int end) {
+            for (int i=begin; i<end; i++) {
+                float fProjPixel=pImg[i];
+                if (fProjPixel<=0)
+                    pImg[i]=0;
+                else
+                    pImg[i]=pFlat[i]*fProjPixel*cDose;
+            }
+        });
     }
 
     return 0;
@@ -765,10 +809,7 @@ int FullNorm::ProcessCore(kipl::base::TImage<float,3> & img, std::map<std::strin
     if (nDCCount>0) {
         if (nOBCount>0) {
                 
-                #pragma omp parallel for firstprivate(pFlat,pDark)
-                for (int j=0; j<static_cast<int>(img.Size(2)); ++j) 
-                {
-                    float *pImg=img.GetLinePtr(0,j);
+                forProjections(m_threadPool,img,[&](float *pImg, int j) {
                     float dose=nDose !=1 ? doselist[j] : doselist[0];
 
                     for (int i=0; i<N; i++) 
@@ -779,13 +820,10 @@ int FullNorm::ProcessCore(kipl::base::TImage<float,3> & img, std::map<std::strin
                         else
                             pImg[i]=pFlat[i]*fProjPixel*dose;
                     }
-                }
+                });
         }
         else {
-            #pragma omp parallel for firstprivate(pDark)
-            for (int j=0; j<static_cast<int>(img.Size(2)); ++j) 
-            {
-                float *pImg=img.GetLinePtr(0,j);
+            forProjections(m_threadPool,img,[&](float *pImg, int j) {
                 float dose=nDose !=1 ? doselist[j] : doselist[0];
 
                 for (int i=0; i<N; i++) 
@@ -796,16 +834,13 @@ int FullNorm::ProcessCore(kipl::base::TImage<float,3> & img, std::map<std::strin
                     else
                         pImg[i]=fProjPixel*dose;
                 }
-            }
+            });
         }
     }
     else {
         if (nOBCount>0) 
         {
-            #pragma omp parallel for firstprivate(pFlat)
-            for (int j=0; j<static_cast<int>(img.Size(2)); ++j) 
-            {
-                float *pImg=img.GetLinePtr(0,j);
+            forProjections(m_threadPool,img,[&](float *pImg, int j) {
                 float dose=nDose !=1 ? doselist[j] : doselist[0];
                 for (int i=0; i<N; i++) {
                     float fProjPixel=(pImg[i]);
@@ -814,14 +849,11 @@ int FullNorm::ProcessCore(kipl::base::TImage<float,3> & img, std::map<std::strin
                     else
                         pImg[i]=pFlat[i]*fProjPixel*dose;
                 }
-            }
+            });
         }
         else 
         {
-            #pragma omp parallel for
-            for (int j=0; j<static_cast<int>(img.Size(2)); ++j) 
-            {
-                float *pImg=img.GetLinePtr(0,j);
+            forProjections(m_threadPool,img,[&](float *pImg, int j) {
                 float dose=nDose !=1 ? doselist[j] : doselist[0];
                 for (int i=0; i<N; i++) 
                 {
@@ -831,100 +863,13 @@ int FullNorm::ProcessCore(kipl::base::TImage<float,3> & img, std::map<std::strin
                     else
                         pImg[i]=fProjPixel*dose;
                 }
-            }
+            });
         }
     }
 
     delete [] doselist;
     return 0;
 }
-//------------------------------------------------------------------------------
-NegLogNorm::NegLogNorm() : NormBase("NegLogNorm")
-{
-	throw ReconException("NegLogNorm is not implemented");
-}
-
-NegLogNorm::~NegLogNorm() 
-{}
-
-int NegLogNorm::Configure(  ReconConfig /*config*/, 
-                            std::map<std::string, std::string> /*parameters*/)
-{
-    return 0;
-}
-
-void NegLogNorm::LoadReferenceImages(const std::vector<size_t> & /*roi*/)
-{}
-
-int NegLogNorm::ProcessCore(kipl::base::TImage<float,2> & /*img*/, 
-                            std::map<string, string>    & /*coeff*/)
-{
-    return 0;
-}
-
-//------------------------------------------------------------------------------
-NegLogProjection::NegLogProjection() : NormBase("NegLogProjection")
-{
-	
-}
-
-NegLogProjection::~NegLogProjection() {}
-
-int NegLogProjection::Configure(ReconConfig /*config*/, 
-                                std::map<std::string, std::string> /*parameters*/)
-{
-//	path        = config->Projections.sPath;
-//	flatname    = config->Projections.sFileMask;
-//	darkname.clear();
-//
-//	nCount      = 1;
-//	nFirstIndex = config->Reconstructor.Norm.nFirstIndex;
-//
-//	bUseNormROI = config->Reconstructor.Norm.bUseNormRegion;
-//
-//	memcpy(nOriginalNormRegion,config->Reconstructor.Norm.nNormRegion,4*sizeof(size_t));
-	return 0;
-}
-
-void NegLogProjection::LoadReferenceImages(const std::vector<size_t> & /*roi*/)
-{
-	kipl::base::TImage<float,2> flat, dark;
-
-	if (flatname.empty())
-		throw ReconException("The flat field image mask is empty",__FILE__,__LINE__);
-
-	if (path.empty())
-		throw ReconException("The reference path is empty",__FILE__,__LINE__);
-
-//	ProjectionReader reader;
-//
-//	flat=reader.Read(path, flatname, nFirstIndex, roi);
-
-	SetReferenceImages(dark, flat);
-}
-
-int NegLogProjection::ProcessCore(  kipl::base::TImage<float,2> & img, 
-                                    std::map<std::string, std::string> & /*coeff*/)
-{
-
-	float cLogDose=0.0f;
-	if (this->bUseNormROI)
-		cLogDose=logf(fFlatDose/static_cast<float>(kipl::math::RegionMean(img,nNormRegion)));
-
-	const int N=static_cast<int>(img.Size());
-	float *pImg=img.GetDataPtr();
-	#pragma omp parallel for firstprivate(pImg)
-	for (int i=0; i<N; i++) {
-		float fProjPixel=pImg[i];
-		if (fProjPixel<=0)
-			pImg[i]=0;
-		else
-			pImg[i]=-logf(fProjPixel)+cLogDose;
-	}
-
-	return 0;
-}
-
 //----------------------------------------------------------------------
 LogProjection::LogProjection() : NormBase("LogProjection"), fFactor(-1.0f)
 {
@@ -982,141 +927,3 @@ int LogProjection::ProcessCore(kipl::base::TImage<float,3> & img, std::map<std::
 
 	return 0;
 }
-
-InvProjection::InvProjection() : NormBase("InvProjection")
-{
-	throw ReconException("InvProjection is not implemented");
-}
-InvProjection::~InvProjection() 
-{}
-
-int InvProjection::Configure(ReconConfig /*config*/, std::map<std::string, std::string> /*parameters*/) 
-{
-    return 0;
-}
-
-void InvProjection::LoadReferenceImages(const std::vector<size_t> & /*roi*/) 
-{}
-
-int InvProjection::ProcessCore(kipl::base::TImage<float,2> & /*img*/, std::map<std::string, std::string> & /*coeff*/)
-{
-	return 0;
-}
-
-//----------------------------------------------------------------------
-
-DoseWeightProjection::DoseWeightProjection() : NormBase("DoseWeightProjection")
-{
-}
-
-DoseWeightProjection::~DoseWeightProjection() 
-{
-}
-
-int DoseWeightProjection::Configure(ReconConfig /*config*/, std::map<std::string, std::string> /*parameters*/)
-{
-//	path        = config->Projections.sPath;
-//	flatname    = config->Projections.sFileMask;
-//	darkname.clear();
-//
-//	nCount      = 1;
-//	nFirstIndex = config->Reconstructor.Norm.nFirstIndex;
-//
-//	bUseNormROI = config->Reconstructor.Norm.bUseNormRegion;
-//
-//	memcpy(nOriginalNormRegion,config->Reconstructor.Norm.nNormRegion,4*sizeof(size_t));
-	return 0;
-}
-
-void DoseWeightProjection::LoadReferenceImages(const std::vector<size_t> & /*roi*/) 
-{
-	kipl::base::TImage<float,2> flat, dark;
-
-	if (flatname.empty())
-		throw ReconException("The flat field image mask is empty",__FILE__,__LINE__);
-
-	if (path.empty())
-		throw ReconException("The reference path is empty",__FILE__,__LINE__);
-//
-//	ProjectionReader reader;
-//
-//	flat=reader.Read(path, flatname, nFirstIndex, roi);
-
-	SetReferenceImages(dark, flat);
-}
-
-int DoseWeightProjection::ProcessCore(  kipl::base::TImage<float,2> & img, 
-                                        std::map<std::string, std::string> & /*coeff*/)
-{
-	float fDose=1.0f;
-	if (this->bUseNormROI)
-		fDose=fFlatDose/static_cast<float>(kipl::math::RegionMean(img,nNormRegion));
-
-	const int N=static_cast<int>(img.Size());
-	float *pImg=img.GetDataPtr();
-	#pragma omp parallel for firstprivate(pImg)
-	for (int i=0; i<N; i++) 
-		pImg[i]=fDose*pImg[i];
-
-	return 0;
-}
-
-
-void NormPluginBuilder(ReconConfig * /*config*/, NormBase ** /*plugin*/)
-{
-//	int selector = static_cast<int>(config->Reconstructor.Norm.bUseOpenBeam)
-//		     + (static_cast<int>(config->Reconstructor.Norm.bUseDarkCurrent)<<1);
-//
-//	switch (selector) {
-//		case 0: // No references
-//			switch (config->Reconstructor.Norm.eNormFunction) {
-//				case Norm_DoseWeight:
-//					*plugin = reinterpret_cast<NormBase *>(new DoseWeightProjection);
-//					break;
-//				case Norm_Log:
-//					throw ReconException("Cannot create the requested logarithm module.",__FILE__,__LINE__);
-//					break;
-//				case Norm_NegLog:
-//					*plugin = reinterpret_cast<NormBase *>(new NegLogProjection);
-//					break;
-//			}
-//			break;
-//		case 1: // Dark current only
-//			switch (config->Reconstructor.Norm.eNormFunction) {
-//				case Norm_DoseWeight:
-//					throw ReconException("Cannot create the requested logarithm module.",__FILE__,__LINE__);
-//					break;
-//				case Norm_Log:
-//					throw ReconException("Cannot create the requested logarithm module.",__FILE__,__LINE__);
-//					break;
-//				case Norm_NegLog:
-//					throw ReconException("Cannot create the requested logarithm module.",__FILE__,__LINE__);
-//					break;
-//			}
-//			break;
-//		case 2: // Open beam only
-//			switch (config->Reconstructor.Norm.eNormFunction) {
-//				case Norm_DoseWeight:
-//					throw ReconException("Cannot create the requested logarithm module.",__FILE__,__LINE__);
-//					break;
-//				case Norm_Log:
-//					throw ReconException("Cannot create the requested logarithm module.",__FILE__,__LINE__);
-//					break;
-//				case Norm_NegLog:
-//					*plugin = reinterpret_cast<NormBase *>(new NegLogNorm);
-//					break;
-//			}
-//			break;
-//		case 3: // Full reference information
-//			*plugin = reinterpret_cast<NormBase *>(new FullLogNorm);
-//			break;
-//		default:
-//			throw ReconException("Unkown reference image combination",__FILE__, __LINE__);
-	
-//	}
-
-
-}
-//----------------------------------------------------------------------
-
-
