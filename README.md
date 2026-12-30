@@ -23,7 +23,7 @@ The project has a [public webpage](https://neutronimaging.github.io/) where you 
 
 ## Core and GUI libraries from Conan packages
 
-The build takes the core libraries from [NICoreLib](https://github.com/neutronimaging/NICoreLib) (`nicorelib/[>=4.6.4 <5]`)
+The build takes the core libraries from [NICoreLib](https://github.com/neutronimaging/NICoreLib) (`nicorelib/[>=4.7 <5]`)
 and the Qt GUI libraries from [NIGUILib](https://github.com/neutronimaging/NIGUILib) (`niguilib/[>=4.6 <5]`) as Conan
 packages (roadmap #P1, #P2). The packages are on Cloudsmith; add its remotes once:
 
@@ -57,18 +57,18 @@ without a release (roadmap #D5). Register the checkout once, with a version abov
 development version the range does not pick it):
 
 ```bash
-conan editable add ../NICoreLib --version 4.6.5
+conan editable add ../NICoreLib --version 4.7.1
 ```
 
 After every change build the library, then imagingsuite. The second build also copies the new libraries to MuhRec; without
 it MuhRec runs with the old ones:
 
 ```bash
-(cd ../NICoreLib && conan build . --version 4.6.5 --profile:all ../imagingsuite/profiles/<profile> --build=missing)
+(cd ../NICoreLib && conan build . --version 4.7.1 --profile:all ../imagingsuite/profiles/<profile> --build=missing)
 conan build . --profile:all profiles/<profile> --build=missing
 ```
 
-`nicorelib/4.6.5 - Editable` in Conan's output shows that the checkout is used. NIGUILib works in the same way
+`nicorelib/4.7.1 - Editable` in Conan's output shows that the checkout is used. NIGUILib works in the same way
 (`conan editable add ../NIGUILib --version 4.6.1`, built after NICoreLib and before imagingsuite). If a public header of
 NICoreLib changes, use a NIGUILib checkout too: the released NIGUILib was compiled with the old header.
 
@@ -83,7 +83,7 @@ conan build . --profile:all profiles/<profile> --build=missing
 checks that MuhRec got their libraries. The GitHub workflow *Build with library checkouts* runs it on Linux, macOS and
 Windows with the branches of your choice, to test a change across the repositories before anything is merged.
 
-This needs NICoreLib newer than 4.6.4 and NIGUILib newer than 4.6.0 as checkouts (older recipes do not describe their
+This needs NICoreLib 4.7 or newer and NIGUILib newer than 4.6.0 as checkouts (older recipes do not describe their
 folders). Tested on all three platforms. Do not release from such a build.
 
 ## Licence and third-party software

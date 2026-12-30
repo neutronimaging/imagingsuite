@@ -2,6 +2,14 @@
 Releases 4.1 to 4.5.1 are described on https://github.com/neutronimaging/imagingsuite/releases.
 
 ## Next release
+### Fixed issues
+1. MuhRec no longer hangs on a projection without signal (open beam correction with logarithm, all pixels invalid). It
+   writes a warning to the log.
+2. SortSpotClean with several threads sometimes stopped with "solve(): solution not found" on Windows. It is also faster.
+
+Both are fixed in NICoreLib 4.7.0, which is now the minimum version. With it, the open beam and black body correction uses
+several threads on Mac too.
+
 ### Installers
 1. Built with Qt Installer Framework 4.11. The installer for Mac runs on Apple silicon without Rosetta 2.
 2. The licence texts of the third-party software are included (folder `licenses` in the resources of the program), also
