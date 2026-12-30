@@ -6,9 +6,14 @@ Releases 4.1 to 4.5.1 are described on https://github.com/neutronimaging/imaging
 1. MuhRec no longer hangs on a projection without signal (open beam correction with logarithm, all pixels invalid). It
    writes a warning to the log.
 2. SortSpotClean with several threads sometimes stopped with "solve(): solution not found" on Windows. It is also faster.
+3. FullNorm with dark current but without open beam images stopped with an error. It also did not notice open beam images
+   of the wrong size if there was no dark current.
+4. FullLogNorm with look-up table (`uselut`, off by default) gives the same result as without. Before, pixels without
+   signal were not 0, values were rounded to integers and cut at 65535, and without open beam images the gray values were
+   relative to the dose of the first projection.
 
-Both are fixed in NICoreLib 4.7.0, which is now the minimum version. With it, the open beam and black body correction uses
-several threads on Mac too.
+The first two are fixed in NICoreLib 4.7.0, which is now the minimum version. With it, the open beam and black body
+correction uses several threads on Mac too, and so do FullLogNorm and FullNorm.
 
 ### Installers
 1. Built with Qt Installer Framework 4.11. The installer for Mac runs on Apple silicon without Rosetta 2.

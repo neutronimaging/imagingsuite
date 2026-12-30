@@ -3,14 +3,18 @@
 #ifndef _NORMPLUGINS_H_
 #define _NORMPLUGINS_H_
 
+#include <memory>
+#include <vector>
+
 #include "StdPreprocModules_global.h"
 #include <logging/logger.h>
 #include <base/timage.h>
-#include <math/LUTCollection.h>
 #include <PreprocModuleBase.h>
 #include "PreprocEnums.h"
 #include <ReconConfig.h>
 #include <averageimage.h>
+
+namespace kipl { namespace utilities { class ThreadPool; } }
 
 class  STDPREPROCMODULESSHARED_EXPORT NormBase :
 	public PreprocModuleBase
@@ -69,6 +73,8 @@ protected:
 
     std::vector<size_t> nNormRegion;
     std::vector<size_t> nOriginalNormRegion;
+
+    std::shared_ptr<kipl::utilities::ThreadPool> m_threadPool; ///< Threads for the pixel loops, created at first use
 };
 
 class  STDPREPROCMODULESSHARED_EXPORT FullLogNorm : public NormBase
@@ -90,7 +96,7 @@ protected:
 
 private:
 	void SetReferenceImages(kipl::base::TImage<float,2> dark, kipl::base::TImage<float,2> flat) override;
-	kipl::math::LogLUT LUT;
+    std::vector<float> m_logTable; ///< Logarithms of the integers from 0, empty if the look-up table is not used
 };
 
 class  STDPREPROCMODULESSHARED_EXPORT FullNorm : public NormBase

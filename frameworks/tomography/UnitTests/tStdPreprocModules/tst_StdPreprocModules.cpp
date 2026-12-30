@@ -14,9 +14,11 @@
 #include <MorphSpotCleanModule.h>
 #include <SortSpotCleanModule.h>
 #include <ModuleException.h>
+#include <ReconException.h>
 #include <strings/filenames.h>
 #include <io/io_tiff.h>
 #include <base/timage.h>
+#include <math/image_statistics.h>
 #include <StdPreprocModules.h>
 #include <NormPlugins.h>
 
@@ -30,6 +32,12 @@ public:
 private Q_SLOTS:
     void testGetModuleList();
     void testFullLogNorm();
+    void testNormModules_data();
+    void testNormModules();
+    void testNormModules_RepeatSinogram();
+    void testNormModules_WrongSize();
+    void testLogProjection();
+    void testSingleProjectionModules();
     void testMorpSpotClean_Initialize();
     void testMorpSpotClean_Process();
     void testSortSpotClean_SmallBlock();
@@ -111,6 +119,330 @@ void TStdPreprocModulesTest::testFullLogNorm()
                 }
         }
     }
+}
+
+namespace {
+// Gives access to the reference images and their doses, which are otherwise read from files
+template <class Module>
+class NormTester : public Module
+{
+public:
+    using NormBase::SetReferenceImages; // virtual: calls that of the module
+    void setReferences(kipl::base::TImage<float,2> dark, kipl::base::TImage<float,2> flat, float darkDose, float flatDose)
+    {
+        this->fDarkDose = darkDose;
+        this->fFlatDose = flatDose;
+        SetReferenceImages(dark,flat);
+    }
+};
+
+struct NormCase
+{
+    bool logarithm; // FullLogNorm, otherwise FullNorm
+    bool useOB;
+    bool useDC;
+    bool useDose;
+    bool useLUT;
+    bool volume;    // all projections in one call, otherwise one by one
+};
+
+const std::vector<float> normDoses = {100.0f,200.0f,50.0f,3.5f,1.0f}; // the last two: less than 1 or negative without dark dose
+const float normDarkDose = 3.0f, normFlatDose = 2.0f;
+
+struct NormData
+{
+    NormData(size_t cols, size_t rows) :
+        flat({cols,rows}), dark({cols,rows}), projections({cols,rows,normDoses.size()})
+    {
+        for (size_t i=0; i<flat.Size(); ++i)
+        {
+            dark[i] = static_cast<float>((i*31UL)%17UL);
+            flat[i] = 1000.0f+static_cast<float>((i*7919UL)%1009UL)+0.25f;
+            if (i%53UL==5UL)
+                flat[i] = i%2UL ? 0.0f : -4.0f; // no signal
+        }
+        for (size_t i=0; i<projections.Size(); ++i)
+        {
+            projections[i] = 20.0f+static_cast<float>((i*104729UL)%4999UL)+0.375f;
+            if (i%41UL==7UL)
+                projections[i] = i%2UL ? 0.0f : -2.5f;
+            if (i%3UL==1UL)
+                projections[i] = std::floor(projections[i]); // the look-up table has integers
+            if (i%499UL==3UL)
+                projections[i] = 0.25f+static_cast<float>(i%2UL); // little signal
+            if (i%997UL==11UL)
+                projections[i] = 70000.0f; // above the range of the table
+        }
+    }
+    kipl::base::TImage<float,2> flat;
+    kipl::base::TImage<float,2> dark;
+    kipl::base::TImage<float,3> projections;
+};
+
+// The calculation of the modules for one pixel. The look-up table must not change the result.
+float normalizedPixel(const NormCase &c, const NormData &data, size_t pixel, size_t projection)
+{
+    const float dark  = c.useDC ? data.dark[pixel] : 0.0f;
+    const float flat  = data.flat[pixel]-dark;
+    const float value = data.projections[pixel+projection*data.flat.Size()]-dark;
+
+    auto doseOf = [&c](size_t idx) {
+        if (!c.useDose)
+            return 1.0f;
+        const float dose = normDoses[idx]-(c.useDC ? normDarkDose : 0.0f);
+        return dose<(c.volume ? 1.0f : std::numeric_limits<float>::min()) ? 1.0f : dose;
+    };
+    const float dose = doseOf(projection);
+
+    if (!c.logarithm)
+    {
+        const float invFlat = !c.useOB || flat<=0.0f ? 1.0f : 1.0f/(flat/normFlatDose);
+        return value<=0.0f ? 0.0f : invFlat*value/dose;
+    }
+
+    const float logFlat = !c.useOB || flat<=0.0f ? 0.0f : std::log(flat/normFlatDose);
+    return value<=0.0f ? 0.0f : logFlat-std::log(value)+std::log(dose);
+}
+
+template <class Module>
+void configureNorm(NormTester<Module> &module, const NormCase &c, const NormData &data,
+                   ReconConfig::cProjections::eImageType type = ReconConfig::cProjections::ImageType_Projections)
+{
+    ReconConfig config("");
+    config.ProjectionInfo.nOBCount  = c.useOB ? 1 : 0;
+    config.ProjectionInfo.nDCCount  = c.useDC ? 1 : 0;
+    config.ProjectionInfo.imagetype = type;
+    auto parameters = module.GetParameters();
+    parameters["usenormregion"] = c.useDose ? "true" : "false";
+    parameters["uselut"]        = c.useLUT  ? "true" : "false";
+    module.Configure(config,parameters);
+
+    kipl::base::TImage<float,2> flat, dark; // the module changes the images: give it copies
+    if (c.useOB)
+    {
+        flat = data.flat;
+        flat.Clone();
+    }
+    if (c.useDC)
+    {
+        dark = data.dark;
+        dark.Clone();
+    }
+    module.setReferences(dark,flat,c.useDC ? normDarkDose : 0.0f,c.useOB ? normFlatDose : 1.0f);
+}
+
+template <class Module>
+kipl::base::TImage<float,3> runNorm(const NormCase &c, const NormData &data)
+{
+    NormTester<Module> module;
+    configureNorm(module,c,data);
+
+    auto result = data.projections;
+    result.Clone();
+    std::map<std::string,std::string> coeff;
+    if (c.volume)
+    {
+        coeff["dose"] = "100 200 50 3.5 1";
+        module.Process(result,coeff);
+        return result;
+    }
+
+    const size_t N = data.flat.Size();
+    for (size_t j=0; j<normDoses.size(); ++j)
+    {
+        kipl::base::TImage<float,2> img(data.flat.dims());
+        std::copy_n(result.GetDataPtr()+j*N,N,img.GetDataPtr());
+        coeff["dose"] = std::to_string(normDoses[j]);
+        module.Process(img,coeff);
+        std::copy_n(img.GetDataPtr(),N,result.GetDataPtr()+j*N);
+    }
+    return result;
+}
+}
+
+void TStdPreprocModulesTest::testNormModules_data()
+{
+    QTest::addColumn<int>("settings");
+    for (int i=0; i<64; ++i)
+    {
+        std::string label = i & 1 ? "FullLogNorm" : "FullNorm";
+        label += i &  2 ? " OB"     : "";
+        label += i &  4 ? " DC"     : "";
+        label += i &  8 ? " dose"   : "";
+        label += i & 16 ? " LUT"    : "";
+        label += i & 32 ? " volume" : " projections";
+        QTest::newRow(label.c_str()) << i;
+    }
+}
+
+// All settings of FullLogNorm and FullNorm, also for pixels without signal. The images are smaller and larger than the
+// blocks that are processed in parallel.
+void TStdPreprocModulesTest::testNormModules()
+{
+    QFETCH(int,settings);
+    const NormCase c = {(settings & 1)!=0, (settings & 2)!=0, (settings & 4)!=0,
+                        (settings & 8)!=0, (settings & 16)!=0, (settings & 32)!=0};
+
+    // Not possible: single projections without open beam
+    const bool possible = c.useOB || c.volume;
+
+    for (const auto &size : std::vector<std::vector<size_t>>{{13UL,5UL},{307UL,331UL}})
+    {
+        const NormData data(size[0],size[1]);
+        auto run = [&]() { return c.logarithm ? runNorm<FullLogNorm>(c,data) : runNorm<FullNorm>(c,data); };
+        if (!possible)
+        {
+            QVERIFY_THROWS_EXCEPTION(ReconException,run());
+            continue;
+        }
+
+        const auto result = run();
+        if (c.useLUT)
+        {
+            NormCase direct = c;
+            direct.useLUT = false;
+            const auto other = c.logarithm ? runNorm<FullLogNorm>(direct,data) : runNorm<FullNorm>(direct,data);
+            size_t differences = 0UL;
+            for (size_t i=0; i<result.Size(); ++i)
+                differences += result[i]!=other[i] ? 1UL : 0UL;
+            QCOMPARE(differences,0UL);
+        }
+
+        const size_t N = data.flat.Size();
+        for (size_t j=0; j<normDoses.size(); ++j)
+            for (size_t i=0; i<N; ++i)
+            {
+                const float expected = normalizedPixel(c,data,i,j);
+                const float value    = result[i+j*N];
+                if (!(std::fabs(value-expected)<=2.0e-6f*std::max(1.0f,std::fabs(expected))))
+                    QFAIL(("pixel "+std::to_string(i)+", projection "+std::to_string(j)+": "+
+                           std::to_string(value)+" instead of "+std::to_string(expected)).c_str());
+            }
+    }
+}
+
+// Repeated sinogram: the first line of the open beam image is used for all lines
+void TStdPreprocModulesTest::testNormModules_RepeatSinogram()
+{
+    const NormCase c = {true,true,true,false,false,true};
+    NormData data(13UL,5UL);
+    NormTester<FullLogNorm> module;
+    configureNorm(module,c,data,ReconConfig::cProjections::ImageType_Proj_RepeatSinogram);
+    auto result = data.projections;
+    result.Clone();
+    std::map<std::string,std::string> coeff;
+    module.Process(result,coeff);
+
+    const size_t cols = data.flat.Size(0);
+    for (size_t i=0; i<data.flat.Size(); ++i)
+    {
+        const float flat  = data.flat[i%cols]-data.dark[i%cols];
+        const float value = data.projections[i]-data.dark[i];
+        const float expected = value<=0.0f ? 0.0f : (flat<=0.0f ? 0.0f : std::log(flat/normFlatDose))-std::log(value);
+        QVERIFY(std::fabs(result[i]-expected)<1.0e-5f);
+    }
+}
+
+void TStdPreprocModulesTest::testNormModules_WrongSize()
+{
+    const NormCase c = {true,true,true,false,false,true};
+    const NormData data(13UL,5UL);
+    kipl::base::TImage<float,2> img({13UL,6UL});
+    kipl::base::TImage<float,3> volume({13UL,6UL,2UL});
+    std::map<std::string,std::string> coeff;
+
+    NormTester<FullLogNorm> logNorm;
+    configureNorm(logNorm,c,data);
+    QVERIFY_THROWS_EXCEPTION(ReconException,logNorm.Process(img,coeff));
+    QVERIFY_THROWS_EXCEPTION(ReconException,logNorm.Process(volume,coeff));
+
+    for (bool useOB : {true,false})
+        for (bool useDC : {true,false})
+        {
+            if (!useOB && !useDC)
+                continue;
+            NormTester<FullNorm> norm;
+            configureNorm(norm,{false,useOB,useDC,false,false,true},data);
+            QVERIFY_THROWS_EXCEPTION(ReconException,norm.Process(img,coeff));
+            QVERIFY_THROWS_EXCEPTION(ReconException,norm.Process(volume,coeff));
+        }
+}
+
+void TStdPreprocModulesTest::testLogProjection()
+{
+    const NormData data(307UL,331UL);
+    LogProjection module;
+    ReconConfig config("");
+    module.Configure(config,{{"factor","-2"}});
+    std::map<std::string,std::string> coeff;
+
+    auto volume = data.projections;
+    volume.Clone();
+    module.Process(volume,coeff);
+    kipl::base::TImage<float,2> img(data.flat.dims());
+    std::copy_n(data.projections.GetDataPtr(),img.Size(),img.GetDataPtr());
+    module.Process(img,coeff);
+
+    for (size_t i=0; i<volume.Size(); ++i)
+    {
+        const float value    = data.projections[i];
+        const float expected = value<=0.0f ? 0.0f : -2.0f*std::log(value);
+        QVERIFY(std::fabs(volume[i]-expected)<1.0e-5f);
+        if (i<img.Size())
+            QVERIFY(std::fabs(img[i]-expected)<1.0e-5f);
+    }
+}
+
+namespace {
+// The dose region cannot be configured from outside
+template <class Module>
+class RegionTester : public Module
+{
+public:
+    void setRegion(bool use, const std::vector<size_t> &region, float flatDose)
+    {
+        this->bUseNormROI = use;
+        this->nNormRegion = region;
+        this->fFlatDose   = flatDose;
+    }
+};
+}
+
+// NegLogProjection and DoseWeightProjection are in no module list, but they are kept
+void TStdPreprocModulesTest::testSingleProjectionModules()
+{
+    const NormData data(307UL,331UL);
+    const std::vector<size_t> region = {10UL,20UL,40UL,60UL};
+    std::map<std::string,std::string> coeff;
+
+    for (bool useRegion : {false,true})
+    {
+        kipl::base::TImage<float,2> original(data.flat.dims());
+        std::copy_n(data.projections.GetDataPtr(),original.Size(),original.GetDataPtr());
+        const float weight = useRegion ? 2.0f/static_cast<float>(kipl::math::RegionMean(original,region)) : 1.0f;
+
+        auto logImage = original;
+        logImage.Clone();
+        RegionTester<NegLogProjection> logModule;
+        logModule.setRegion(useRegion,region,2.0f);
+        logModule.Process(logImage,coeff);
+
+        auto doseImage = original;
+        doseImage.Clone();
+        RegionTester<DoseWeightProjection> doseModule;
+        doseModule.setRegion(useRegion,region,2.0f);
+        doseModule.Process(doseImage,coeff);
+
+        for (size_t i=0; i<original.Size(); ++i)
+        {
+            const float value = original[i];
+            QVERIFY(std::fabs(logImage[i]-(value<=0.0f ? 0.0f : -std::log(value)+std::log(weight)))<1.0e-5f);
+            QVERIFY(std::fabs(doseImage[i]-weight*value)<=1.0e-6f*std::fabs(weight*value));
+        }
+    }
+
+    // Not implemented
+    QVERIFY_THROWS_EXCEPTION(ReconException,InvProjection());
 }
 
 void TStdPreprocModulesTest::testMorpSpotClean_Initialize()
