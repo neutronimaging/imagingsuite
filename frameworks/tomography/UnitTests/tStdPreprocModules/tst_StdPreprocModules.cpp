@@ -18,6 +18,7 @@
 #include <strings/filenames.h>
 #include <io/io_tiff.h>
 #include <base/timage.h>
+#include <math/image_statistics.h>
 #include <StdPreprocModules.h>
 #include <NormPlugins.h>
 
@@ -36,6 +37,7 @@ private Q_SLOTS:
     void testNormModules_RepeatSinogram();
     void testNormModules_WrongSize();
     void testLogProjection();
+    void testSingleProjectionModules();
     void testMorpSpotClean_Initialize();
     void testMorpSpotClean_Process();
     void testSortSpotClean_SmallBlock();
@@ -389,6 +391,58 @@ void TStdPreprocModulesTest::testLogProjection()
         if (i<img.Size())
             QVERIFY(std::fabs(img[i]-expected)<1.0e-5f);
     }
+}
+
+namespace {
+// The dose region cannot be configured from outside
+template <class Module>
+class RegionTester : public Module
+{
+public:
+    void setRegion(bool use, const std::vector<size_t> &region, float flatDose)
+    {
+        this->bUseNormROI = use;
+        this->nNormRegion = region;
+        this->fFlatDose   = flatDose;
+    }
+};
+}
+
+// NegLogProjection and DoseWeightProjection are in no module list, but they are kept
+void TStdPreprocModulesTest::testSingleProjectionModules()
+{
+    const NormData data(307UL,331UL);
+    const std::vector<size_t> region = {10UL,20UL,40UL,60UL};
+    std::map<std::string,std::string> coeff;
+
+    for (bool useRegion : {false,true})
+    {
+        kipl::base::TImage<float,2> original(data.flat.dims());
+        std::copy_n(data.projections.GetDataPtr(),original.Size(),original.GetDataPtr());
+        const float weight = useRegion ? 2.0f/static_cast<float>(kipl::math::RegionMean(original,region)) : 1.0f;
+
+        auto logImage = original;
+        logImage.Clone();
+        RegionTester<NegLogProjection> logModule;
+        logModule.setRegion(useRegion,region,2.0f);
+        logModule.Process(logImage,coeff);
+
+        auto doseImage = original;
+        doseImage.Clone();
+        RegionTester<DoseWeightProjection> doseModule;
+        doseModule.setRegion(useRegion,region,2.0f);
+        doseModule.Process(doseImage,coeff);
+
+        for (size_t i=0; i<original.Size(); ++i)
+        {
+            const float value = original[i];
+            QVERIFY(std::fabs(logImage[i]-(value<=0.0f ? 0.0f : -std::log(value)+std::log(weight)))<1.0e-5f);
+            QVERIFY(std::fabs(doseImage[i]-weight*value)<=1.0e-6f*std::fabs(weight*value));
+        }
+    }
+
+    // Not implemented
+    QVERIFY_THROWS_EXCEPTION(ReconException,InvProjection());
 }
 
 void TStdPreprocModulesTest::testMorpSpotClean_Initialize()

@@ -819,6 +819,94 @@ int FullNorm::ProcessCore(kipl::base::TImage<float,3> & img, std::map<std::strin
 
     return 0;
 }
+//------------------------------------------------------------------------------
+NegLogNorm::NegLogNorm() : NormBase("NegLogNorm")
+{
+	throw ReconException("NegLogNorm is not implemented");
+}
+
+NegLogNorm::~NegLogNorm() 
+{}
+
+int NegLogNorm::Configure(  ReconConfig /*config*/, 
+                            std::map<std::string, std::string> /*parameters*/)
+{
+    return 0;
+}
+
+void NegLogNorm::LoadReferenceImages(const std::vector<size_t> & /*roi*/)
+{}
+
+int NegLogNorm::ProcessCore(kipl::base::TImage<float,2> & /*img*/, 
+                            std::map<string, string>    & /*coeff*/)
+{
+    return 0;
+}
+
+//------------------------------------------------------------------------------
+NegLogProjection::NegLogProjection() : NormBase("NegLogProjection")
+{
+	
+}
+
+NegLogProjection::~NegLogProjection() {}
+
+int NegLogProjection::Configure(ReconConfig /*config*/, 
+                                std::map<std::string, std::string> /*parameters*/)
+{
+//	path        = config->Projections.sPath;
+//	flatname    = config->Projections.sFileMask;
+//	darkname.clear();
+//
+//	nCount      = 1;
+//	nFirstIndex = config->Reconstructor.Norm.nFirstIndex;
+//
+//	bUseNormROI = config->Reconstructor.Norm.bUseNormRegion;
+//
+//	memcpy(nOriginalNormRegion,config->Reconstructor.Norm.nNormRegion,4*sizeof(size_t));
+	return 0;
+}
+
+void NegLogProjection::LoadReferenceImages(const std::vector<size_t> & /*roi*/)
+{
+	kipl::base::TImage<float,2> flat, dark;
+
+	if (flatname.empty())
+		throw ReconException("The flat field image mask is empty",__FILE__,__LINE__);
+
+	if (path.empty())
+		throw ReconException("The reference path is empty",__FILE__,__LINE__);
+
+//	ProjectionReader reader;
+//
+//	flat=reader.Read(path, flatname, nFirstIndex, roi);
+
+	SetReferenceImages(dark, flat);
+}
+
+int NegLogProjection::ProcessCore(  kipl::base::TImage<float,2> & img, 
+                                    std::map<std::string, std::string> & /*coeff*/)
+{
+
+	float cLogDose=0.0f;
+	if (this->bUseNormROI)
+		cLogDose=logf(fFlatDose/static_cast<float>(kipl::math::RegionMean(img,nNormRegion)));
+
+	const int N=static_cast<int>(img.Size());
+	float *pImg=img.GetDataPtr();
+	forBlocks(m_threadPool,N,[&](int begin, int end) {
+		for (int i=begin; i<end; i++) {
+			float fProjPixel=pImg[i];
+			if (fProjPixel<=0)
+				pImg[i]=0;
+			else
+				pImg[i]=-logf(fProjPixel)+cLogDose;
+		}
+	});
+
+	return 0;
+}
+
 //----------------------------------------------------------------------
 LogProjection::LogProjection() : NormBase("LogProjection"), fFactor(-1.0f)
 {
@@ -876,3 +964,142 @@ int LogProjection::ProcessCore(kipl::base::TImage<float,3> & img, std::map<std::
 
 	return 0;
 }
+
+InvProjection::InvProjection() : NormBase("InvProjection")
+{
+	throw ReconException("InvProjection is not implemented");
+}
+InvProjection::~InvProjection() 
+{}
+
+int InvProjection::Configure(ReconConfig /*config*/, std::map<std::string, std::string> /*parameters*/) 
+{
+    return 0;
+}
+
+void InvProjection::LoadReferenceImages(const std::vector<size_t> & /*roi*/) 
+{}
+
+int InvProjection::ProcessCore(kipl::base::TImage<float,2> & /*img*/, std::map<std::string, std::string> & /*coeff*/)
+{
+	return 0;
+}
+
+//----------------------------------------------------------------------
+
+DoseWeightProjection::DoseWeightProjection() : NormBase("DoseWeightProjection")
+{
+}
+
+DoseWeightProjection::~DoseWeightProjection() 
+{
+}
+
+int DoseWeightProjection::Configure(ReconConfig /*config*/, std::map<std::string, std::string> /*parameters*/)
+{
+//	path        = config->Projections.sPath;
+//	flatname    = config->Projections.sFileMask;
+//	darkname.clear();
+//
+//	nCount      = 1;
+//	nFirstIndex = config->Reconstructor.Norm.nFirstIndex;
+//
+//	bUseNormROI = config->Reconstructor.Norm.bUseNormRegion;
+//
+//	memcpy(nOriginalNormRegion,config->Reconstructor.Norm.nNormRegion,4*sizeof(size_t));
+	return 0;
+}
+
+void DoseWeightProjection::LoadReferenceImages(const std::vector<size_t> & /*roi*/) 
+{
+	kipl::base::TImage<float,2> flat, dark;
+
+	if (flatname.empty())
+		throw ReconException("The flat field image mask is empty",__FILE__,__LINE__);
+
+	if (path.empty())
+		throw ReconException("The reference path is empty",__FILE__,__LINE__);
+//
+//	ProjectionReader reader;
+//
+//	flat=reader.Read(path, flatname, nFirstIndex, roi);
+
+	SetReferenceImages(dark, flat);
+}
+
+int DoseWeightProjection::ProcessCore(  kipl::base::TImage<float,2> & img, 
+                                        std::map<std::string, std::string> & /*coeff*/)
+{
+	float fDose=1.0f;
+	if (this->bUseNormROI)
+		fDose=fFlatDose/static_cast<float>(kipl::math::RegionMean(img,nNormRegion));
+
+	const int N=static_cast<int>(img.Size());
+	float *pImg=img.GetDataPtr();
+	forBlocks(m_threadPool,N,[&](int begin, int end) {
+		for (int i=begin; i<end; i++)
+			pImg[i]=fDose*pImg[i];
+	});
+
+	return 0;
+}
+
+
+void NormPluginBuilder(ReconConfig * /*config*/, NormBase ** /*plugin*/)
+{
+//	int selector = static_cast<int>(config->Reconstructor.Norm.bUseOpenBeam)
+//		     + (static_cast<int>(config->Reconstructor.Norm.bUseDarkCurrent)<<1);
+//
+//	switch (selector) {
+//		case 0: // No references
+//			switch (config->Reconstructor.Norm.eNormFunction) {
+//				case Norm_DoseWeight:
+//					*plugin = reinterpret_cast<NormBase *>(new DoseWeightProjection);
+//					break;
+//				case Norm_Log:
+//					throw ReconException("Cannot create the requested logarithm module.",__FILE__,__LINE__);
+//					break;
+//				case Norm_NegLog:
+//					*plugin = reinterpret_cast<NormBase *>(new NegLogProjection);
+//					break;
+//			}
+//			break;
+//		case 1: // Dark current only
+//			switch (config->Reconstructor.Norm.eNormFunction) {
+//				case Norm_DoseWeight:
+//					throw ReconException("Cannot create the requested logarithm module.",__FILE__,__LINE__);
+//					break;
+//				case Norm_Log:
+//					throw ReconException("Cannot create the requested logarithm module.",__FILE__,__LINE__);
+//					break;
+//				case Norm_NegLog:
+//					throw ReconException("Cannot create the requested logarithm module.",__FILE__,__LINE__);
+//					break;
+//			}
+//			break;
+//		case 2: // Open beam only
+//			switch (config->Reconstructor.Norm.eNormFunction) {
+//				case Norm_DoseWeight:
+//					throw ReconException("Cannot create the requested logarithm module.",__FILE__,__LINE__);
+//					break;
+//				case Norm_Log:
+//					throw ReconException("Cannot create the requested logarithm module.",__FILE__,__LINE__);
+//					break;
+//				case Norm_NegLog:
+//					*plugin = reinterpret_cast<NormBase *>(new NegLogNorm);
+//					break;
+//			}
+//			break;
+//		case 3: // Full reference information
+//			*plugin = reinterpret_cast<NormBase *>(new FullLogNorm);
+//			break;
+//		default:
+//			throw ReconException("Unkown reference image combination",__FILE__, __LINE__);
+	
+//	}
+
+
+}
+//----------------------------------------------------------------------
+
+

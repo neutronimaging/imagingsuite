@@ -120,6 +120,36 @@ private:
     void SetReferenceImages(kipl::base::TImage<float,2> dark, kipl::base::TImage<float,2> flat) override;
 };
 
+class NegLogNorm : public NormBase
+{
+public:
+	using NormBase::Configure;
+	NegLogNorm();
+	virtual ~NegLogNorm();
+
+    void LoadReferenceImages(const std::vector<size_t> &roi) override;
+
+
+	int Configure(ReconConfig config, std::map<std::string, std::string> parameters) override;
+protected:
+	using NormBase::ProcessCore;
+	int ProcessCore(kipl::base::TImage<float,2> & img, std::map<std::string, string> & coeff) override;
+};
+
+class  STDPREPROCMODULESSHARED_EXPORT NegLogProjection : public NormBase
+{
+public:
+	using NormBase::Configure;
+	NegLogProjection();
+	virtual ~NegLogProjection();
+    void LoadReferenceImages(const std::vector<size_t> &roi) override;
+
+	int Configure(ReconConfig config, std::map<std::string, std::string> parameters) override;
+protected:
+	using NormBase::ProcessCore;
+	int ProcessCore(kipl::base::TImage<float,2> & img, std::map<std::string, std::string> & coeff) override;
+};
+
 class  STDPREPROCMODULESSHARED_EXPORT LogProjection : public NormBase
 {
 public:
@@ -136,5 +166,38 @@ protected:
 	int ProcessCore(kipl::base::TImage<float,3> & img, std::map<std::string, string> & coeff) override;
 	float fFactor;
 };
+
+class  STDPREPROCMODULESSHARED_EXPORT InvProjection : public NormBase
+{
+public:
+	using NormBase::Configure;
+	InvProjection();
+	virtual ~InvProjection();
+	int Configure(ReconConfig config, std::map<std::string, std::string> parameters) override;
+	void LoadReferenceImages(const std::vector<size_t> &roi) override;
+
+protected:
+	using NormBase::ProcessCore;
+	int ProcessCore(kipl::base::TImage<float,2> & img, std::map<std::string, std::string> & coeff) override;
+};
+
+class  STDPREPROCMODULESSHARED_EXPORT DoseWeightProjection : public NormBase
+{
+public:
+	using NormBase::Configure;
+	DoseWeightProjection();
+	virtual ~DoseWeightProjection();
+	void LoadReferenceImages(const std::vector<size_t> &roi) override;
+
+
+	int Configure(ReconConfig config, std::map<std::string, std::string> parameters) override;
+	int Initialize() override {return 0;}
+
+protected:
+	using NormBase::ProcessCore;
+	int ProcessCore(kipl::base::TImage<float,2> & img, std::map<std::string, std::string> & coeff) override;
+};
+
+void NormPluginBuilder(ReconConfig * config, NormBase ** plugin);
 
 #endif
