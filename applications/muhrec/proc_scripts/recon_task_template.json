@@ -13,7 +13,6 @@
                 "system:loglevel": "warnings",   
                 "system:validate": "true",
                 "system:maxthreads": "-1",
-                "system:threadmethod": "STL",
                 "projections:dims": "512 512",
                 "projections:resolution": "0.1, 0.1",
                 "projections:binning": "1",

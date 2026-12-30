@@ -13,7 +13,6 @@
         <loglevel>message</loglevel>
         <validate>false</validate>
         <maxthreads>2</maxthreads>
-        <threadmethod>threadingOpenMP</threadmethod>
     </system>
     <projections>
         <dims>100 100</dims>

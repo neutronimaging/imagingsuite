@@ -92,27 +92,6 @@
        </property>
       </widget>
      </item>
-     <item row="4" column="0">
-      <widget class="QLabel" name="label_4">
-       <property name="text">
-        <string>Threading method</string>
-       </property>
-      </widget>
-     </item>
-     <item row="4" column="1">
-      <widget class="QComboBox" name="comboBox_threadMethod">
-       <item>
-        <property name="text">
-         <string>STL</string>
-        </property>
-       </item>
-       <item>
-        <property name="text">
-         <string>OpenMP</string>
-        </property>
-       </item>
-      </widget>
-     </item>
     </layout>
    </item>
    <item>

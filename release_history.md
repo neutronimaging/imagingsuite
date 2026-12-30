@@ -21,9 +21,15 @@ after this change without taking this into account. Cone beam reconstructions (F
    relative to the dose of the first projection.
 5. ISSfilter with automatic scaling could scale projections back with the values of another projection on Linux and
    Windows: wrong gray values, different in each run.
+6. Without circular mask, the last row of the slices was 0 with threads (always on Mac, on Linux and Windows with the
+   threading method "STL").
 
 The first two are fixed in NICoreLib 4.7.0, which is now the minimum version. With it, the open beam and black body
 correction uses several threads on Mac too, and so do FullLogNorm and FullNorm.
+
+The threading method "OpenMP" is removed from the back-projector and from the settings dialog, all platforms use threads
+now. Configurations with the setting `threadmethod` can still be read, it is ignored. The number of threads in the settings
+is now always used; "OpenMP" used all cores.
 
 ### Installers
 1. Built with Qt Installer Framework 4.11. The installer for Mac runs on Apple silicon without Rosetta 2.
