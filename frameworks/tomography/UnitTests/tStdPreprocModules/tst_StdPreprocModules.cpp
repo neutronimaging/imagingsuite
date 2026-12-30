@@ -286,8 +286,8 @@ void TStdPreprocModulesTest::testNormModules()
     const NormCase c = {(settings & 1)!=0, (settings & 2)!=0, (settings & 4)!=0,
                         (settings & 8)!=0, (settings & 16)!=0, (settings & 32)!=0};
 
-    // Not possible: single projections without open beam, and FullNorm with dark current only
-    const bool possible = c.useOB || (c.volume && (c.logarithm || !c.useDC));
+    // Not possible: single projections without open beam
+    const bool possible = c.useOB || c.volume;
 
     for (const auto &size : std::vector<std::vector<size_t>>{{13UL,5UL},{307UL,331UL}})
     {
@@ -348,10 +348,16 @@ void TStdPreprocModulesTest::testNormModules_WrongSize()
     QVERIFY_THROWS_EXCEPTION(ReconException,logNorm.Process(img,coeff));
     QVERIFY_THROWS_EXCEPTION(ReconException,logNorm.Process(volume,coeff));
 
-    NormTester<FullNorm> norm;
-    configureNorm(norm,c,data);
-    QVERIFY_THROWS_EXCEPTION(ReconException,norm.Process(img,coeff));
-    QVERIFY_THROWS_EXCEPTION(ReconException,norm.Process(volume,coeff));
+    for (bool useOB : {true,false})
+        for (bool useDC : {true,false})
+        {
+            if (!useOB && !useDC)
+                continue;
+            NormTester<FullNorm> norm;
+            configureNorm(norm,{false,useOB,useDC,false,false,true},data);
+            QVERIFY_THROWS_EXCEPTION(ReconException,norm.Process(img,coeff));
+            QVERIFY_THROWS_EXCEPTION(ReconException,norm.Process(volume,coeff));
+        }
 }
 
 void TStdPreprocModulesTest::testLogProjection()

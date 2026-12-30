@@ -84,6 +84,7 @@ NormBase::NormBase(std::string name) :
     nBBFirstIndex(1),
     m_ReferenceAvagerage(ImagingAlgorithms::eAverageImageMethod::WeightedAverage),
     fFlatDose(1.0f),
+    fDarkDose(0.0f),
     fBlackDose(1.0f),
     bUseNormROI(true),
     bUseLUT(false),
@@ -775,12 +776,12 @@ int FullNorm::ProcessCore(kipl::base::TImage<float,2> & img, std::map<std::strin
 int FullNorm::ProcessCore(kipl::base::TImage<float,3> & img, std::map<std::string, std::string> & coeff)
 {
     int nDose=img.Size(2);
-    float *doselist=new float[nDose];
+    std::vector<float> doselist(std::max(1,nDose),1.0f);
 
     std::stringstream msg;
 
     if (bUseNormROI==true) {
-        GetFloatParameterVector(coeff,"dose",doselist,nDose);
+        GetFloatParameterVector(coeff,"dose",doselist.data(),nDose);
         for (int i=0; i<nDose; i++) {
             doselist[i] = doselist[i]-fDarkDose;
             doselist[i] = doselist[i]<1 ? 1.0f : 1.0f/doselist[i];
@@ -793,12 +794,22 @@ int FullNorm::ProcessCore(kipl::base::TImage<float,3> & img, std::map<std::strin
 
     int N=static_cast<int>(img.Size(0)*img.Size(1));
 
-    if ((nDCCount!=0) && (static_cast<int>(mFlatField.Size())!=N))
+    if ((nOBCount!=0) && (static_cast<int>(mFlatField.Size())!=N))
     {
         msg.str("");
         msg<<"Flat field ("<<mFlatField.Size(0)<<", "<<mFlatField.Size(1)<<"),"
             <<" does not match projection ("<<img.Size(0)<<", "<<img.Size(1)<<")"
             <<"(N flat="<<mFlatField.Size()<<", N proj="<<img.Size()<<")";
+        logger(logger.LogError,msg.str());
+        throw ReconException(msg.str(),__FILE__, __LINE__);
+    }
+
+    if ((nDCCount!=0) && (static_cast<int>(mDark.Size())!=N))
+    {
+        msg.str("");
+        msg<<"Dark field ("<<mDark.Size(0)<<", "<<mDark.Size(1)<<"),"
+            <<" does not match projection ("<<img.Size(0)<<", "<<img.Size(1)<<")"
+            <<"(N dark="<<mDark.Size()<<", N proj="<<img.Size()<<")";
         logger(logger.LogError,msg.str());
         throw ReconException(msg.str(),__FILE__, __LINE__);
     }
@@ -867,7 +878,6 @@ int FullNorm::ProcessCore(kipl::base::TImage<float,3> & img, std::map<std::strin
         }
     }
 
-    delete [] doselist;
     return 0;
 }
 //----------------------------------------------------------------------
