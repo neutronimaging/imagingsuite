@@ -245,8 +245,8 @@ void MultiProjectionBPparallel::BackProjectSTL()
     int blockSize  = SizeY / nThreads;
     int blockRest = SizeY % nThreads;
 
-    int begin = 1;
-    int end   = blockSize + (blockRest>0 ? 1 :0) ;
+    int begin = 1; // Lines are counted from 1 in BackProjectSTL, end is the line after the last one
+    int end   = begin + blockSize + (blockRest>0 ? 1 :0) ;
 
     for (int i = 0; i < nThreads; ++i)
     {   // spawn threads

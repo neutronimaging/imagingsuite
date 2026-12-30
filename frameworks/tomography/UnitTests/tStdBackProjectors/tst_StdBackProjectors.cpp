@@ -29,6 +29,8 @@ private slots:
     void test_NNMultiProjBP_Initialize();
     void test_AllProjectionsUsed_data();
     void test_AllProjectionsUsed();
+    void test_MultiProjBPparallel_Process_data();
+    void test_MultiProjBPparallel_Process();
 
 };
 
@@ -123,6 +125,65 @@ void TStdBackProjectors::test_AllProjectionsUsed()
         const float value = bp->GetSlice(slices/2UL)[cols/2UL*cols+cols/2UL];
         QVERIFY2(std::fabs(value-expected)<=1.0e-4f*expected,
                  (bp->Name()+": "+std::to_string(value)+", expected "+std::to_string(expected)).c_str());
+    }
+}
+
+void TStdBackProjectors::test_MultiProjBPparallel_Process_data()
+{
+    QTest::addColumn<bool>("circularMask");
+    QTest::addColumn<int>("threads");
+    QTest::newRow("circular mask, 1 thread")  << true  << 1;
+    QTest::newRow("circular mask, 3 threads") << true  << 3;
+    QTest::newRow("no mask, 1 thread")        << false << 1;
+    QTest::newRow("no mask, 3 threads")       << false << 3;
+}
+
+// The version with threads gives the same slices as the one without, in all rows
+void TStdBackProjectors::test_MultiProjBPparallel_Process()
+{
+    QFETCH(bool,circularMask);
+    QFETCH(int,threads);
+    const size_t cols = 64UL, slices = 16UL, count = 20UL;
+
+    ReconConfig config("");
+    config.System.nMaxThreads           = threads;
+    config.ProjectionInfo.nDims         = {cols,slices};
+    config.ProjectionInfo.fCenter       = 0.5f*static_cast<float>(cols);
+    config.ProjectionInfo.bCorrectTilt  = false;
+    config.MatrixInfo.bUseROI           = false;
+
+    kipl::base::TImage<float,3> projections({cols,slices,count});
+    for (size_t i=0; i<projections.Size(); ++i)
+        projections[i] = 1.0f+static_cast<float>((i*7919UL)%1009UL)/1009.0f;
+
+    std::ostringstream weights, angles;
+    for (size_t i=0; i<count; ++i)
+    {
+        weights << "1 ";
+        angles  << 18UL*i << " ";
+    }
+    std::map<std::string,std::string> projectionParameters = {{"weights",weights.str()},{"angles",angles.str()}};
+
+    MultiProjectionBP         serial;
+    MultiProjectionBPparallel parallel;
+    for (StdBackProjectorBase * bp : {static_cast<StdBackProjectorBase *>(&serial),static_cast<StdBackProjectorBase *>(&parallel)})
+    {
+        auto parameters = bp->GetParameters();
+        parameters["usecircularmask"] = circularMask ? "true" : "false";
+        parameters["filtertype"]      = "none";
+        bp->Configure(config,parameters);
+        bp->SetROI({0UL,0UL,cols,slices});
+        bp->Process(projections,projectionParameters);
+    }
+
+    for (size_t z=0; z<slices; ++z)
+    {
+        const auto expected = serial.GetSlice(z);
+        const auto actual   = parallel.GetSlice(z);
+        QCOMPARE(actual.Size(),expected.Size());
+        QVERIFY(expected[cols/2UL*cols+cols/2UL]>0.0f);
+        for (size_t i=0; i<expected.Size(); ++i)
+            QVERIFY2(actual[i]==expected[i],("slice "+std::to_string(z)+", row "+std::to_string(i/cols)+", column "+std::to_string(i%cols)).c_str());
     }
 }
 
