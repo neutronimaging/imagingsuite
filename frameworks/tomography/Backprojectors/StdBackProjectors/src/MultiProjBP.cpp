@@ -2,6 +2,7 @@
 
 #include "../include/MultiProjBP.h"
 #include "../include/ReconException.h"
+#include "tiltedcolumn.h"
 #include <base/timage.h>
 #include <base/tpermuteimage.h>
 #include <math/mathconstants.h>
@@ -60,6 +61,7 @@ void MultiProjectionBP::BackProject()
 		msg.str("");
 		msg<<"Tilting axis by "<<mConfig.ProjectionInfo.fTiltAngle<<" degrees at "<<mConfig.ProjectionInfo.roi[1];
 		logger(kipl::logging::Logger::LogVerbose,msg.str());
+		const std::vector<float> shift = TiltShift(4*SizeZ);
 		for (size_t y=1; y<=SizeY; y++) 
 		{
 			const size_t cfStartX = mask[y-1].first;
@@ -69,52 +71,14 @@ void MultiProjectionBP::BackProject()
 				fLocalStartU[i]=fStartU[i] + fCos[i]*y;
 			}
 			
-			const float centeroffset = (mConfig.ProjectionInfo.roi[1]-mConfig.ProjectionInfo.fTiltPivotPosition)*tan(mConfig.ProjectionInfo.fTiltAngle*fPi/180);
-			const float centerinc    = 4*tan(mConfig.ProjectionInfo.fTiltAngle*fPi/180); // The SSE requires increments of 4
 			for (size_t x=cfStartX+1; x<=cfStopX; x++)					
 			{
 				memcpy(column,volume.GetLinePtr(x-1,y-1),SizeZ*sizeof(__m128));
 			
 				for (size_t i=0; i<nProjCounter; i++)
 				{
-					fPosU  = fLocalStartU[i]-fSin[i]*x-centeroffset;
-					int nPosU=static_cast<int>(fPosU);				// Compute position
-							
-					if ((nPosU<0) || ((SizeUm2)<nPosU)) {
-						continue;
-					}
-		
-					__m128 * ProjColumnA = reinterpret_cast<__m128 *>(projections.GetLinePtr(nPosU, i));
-					__m128 * ProjColumnB = ProjColumnA+SizeV4;
-					
-					__m128 sum;
-					for (size_t z=0; z<SizeZ; z++)	// Back-project on z 
-					{
-						float fpz=fPosU-z*centerinc;
-                        nPosU = static_cast<int>(fpz);	
-                        const float interpB = abs(fpz-nPosU);			// Interpolation weight right
-                        const float interpA = 1.0f-interpB;				// Interpolation weight left
-
-                        __m128 w0_128=_mm_set_ps1(interpA);				// Interpolation weight right
-                        __m128 w1_128=_mm_set_ps1(interpB);				// Interpolation weight left
-
-                        a   = _mm_mul_ps(ProjColumnA[z],w0_128);
-                        b   = _mm_mul_ps(ProjColumnB[z],w1_128);
-                        sum = _mm_add_ps(a,b);
-                        column[z]=_mm_add_ps(column[z],sum);
-
-                        fPosU-=centerinc; // <<<<< Is this needed?
-						// const float interpB = abs(fPosU-nPosU-z*centerinc);			// Interpolation weight right
-						// const float interpA = 1.0f-interpB;				// Interpolation weight left
-
-						// __m128 w0_128=_mm_set_ps1(interpA);				// Interpolation weight right
-						// __m128 w1_128=_mm_set_ps1(interpB);				// Interpolation weight left
-
-						// a=_mm_mul_ps(ProjColumnA[z],w0_128);
-						// b=_mm_mul_ps(ProjColumnB[z],w1_128);
-						// sum=_mm_add_ps(a,b);
-						// column[z]=_mm_add_ps(column[z],sum);
-					}
+					BackProjectTiltedColumn<true>(projections.GetLinePtr(0,i),projections.Size(0),SizeUm2,
+												  fLocalStartU[i]-fSin[i]*x,shift,column);
 				}
 				memcpy(volume.GetLinePtr(x-1,y-1),column,SizeZ*sizeof(__m128));
 			}

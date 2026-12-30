@@ -19,6 +19,7 @@ set(INC_FILES
     include/MultiProjBPparallel.h
     include/MultiProjBP.h
     include/StdBackProjectors_global.h
+    src/tiltedcolumn.h
 )
 
 set(SRC_FILES

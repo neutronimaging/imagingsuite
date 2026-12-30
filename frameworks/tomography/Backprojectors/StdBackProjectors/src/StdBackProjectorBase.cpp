@@ -9,6 +9,7 @@
 #include <fstream>
 #include <limits>
 #include <chrono>
+#include <cmath>
 #include <thread>
 
 #include <ParameterHandling.h>
@@ -157,6 +158,20 @@ size_t StdBackProjectorBase::Process(kipl::base::TImage<float,3> _projections,
 	delete [] weights;
 	delete [] angles;
 	return 0;
+}
+
+std::vector<float> StdBackProjectorBase::TiltShift(size_t slices) const
+{
+    // Double and from the slice in the projection: the result does not depend on the division into blocks
+    const double slope = std::tan(static_cast<double>(mConfig.ProjectionInfo.fTiltAngle)*dPi/180.0);
+    const double first = static_cast<double>(mConfig.ProjectionInfo.roi[1])
+                         -static_cast<double>(mConfig.ProjectionInfo.fTiltPivotPosition);
+
+    std::vector<float> shift(slices);
+    for (size_t i=0; i<slices; ++i)
+        shift[i] = static_cast<float>((first+static_cast<double>(i))*slope);
+
+    return shift;
 }
 
 void StdBackProjectorBase::SetROI(const std::vector<size_t> &roi)

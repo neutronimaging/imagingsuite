@@ -10,6 +10,13 @@ too low. With a buffer of N projections the values were lower by about 1/N. Now 
 depend on the buffer size, and there is slightly less noise. Do not compare gray values of reconstructions made before and
 after this change without taking this into account. Cone beam reconstructions (FDK) are not affected.
 
+**Reconstructions with parallel beam and tilt correction were wrong and should be repeated** (seen in the code of 4.4.2 to
+4.6.1). The correction was only right in the first few slices of each block. In the other slices the axis was moved by up to twice the correct distance and jumped
+at each pixel, which blurs the slices. With `NNMultiProjBP` the correction was the same for all slices of a block. Now every
+slice has its own position of the axis, and the result does not depend on the size of the blocks. The angle
+from the center dialog with the method "Least square" has the right sign and does not have to be changed. Cone beam reconstructions (FDK) have their own
+tilt correction, which was not changed.
+
 ### Fixed issues
 1. MuhRec no longer hangs on a projection without signal (open beam correction with logarithm, all pixels invalid). It
    writes a warning to the log.
