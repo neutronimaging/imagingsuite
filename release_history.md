@@ -2,6 +2,14 @@
 Releases 4.1 to 4.5.1 are described on https://github.com/neutronimaging/imagingsuite/releases.
 
 ## Next release
+### Changed gray values
+**Reconstructions with parallel beam have higher gray values than before, about 6.7 % with the default settings.** The
+back-projectors `MultiProjBPparallel`, `MultiProjBP` and `NNMultiProjBP` did not use the last projection of each full buffer
+(#4): with the default `ProjectionBufferSize` of 16 every 16th projection was missing, and the attenuation coefficients were
+too low. With a buffer of N projections the values were lower by about 1/N. Now all projections are used, the result does not
+depend on the buffer size, and there is slightly less noise. Do not compare gray values of reconstructions made before and
+after this change without taking this into account. Cone beam reconstructions (FDK) are not affected.
+
 ### Fixed issues
 1. MuhRec no longer hangs on a projection without signal (open beam correction with logarithm, all pixels invalid). It
    writes a warning to the log.

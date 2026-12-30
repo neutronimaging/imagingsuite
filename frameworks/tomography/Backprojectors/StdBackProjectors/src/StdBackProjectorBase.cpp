@@ -114,9 +114,6 @@ size_t StdBackProjectorBase::Process(kipl::base::TImage<float,2> proj, float ang
     nProjCounter++;
     if (bLastProjection || (nProjectionBufferSize<=(nProjCounter)))
     {
-        if (nProjectionBufferSize<=nProjCounter)
-            nProjCounter--;
-
         msg.str("");
         msg<<"Counter="<<nProjCounter<<", buffer size="<<nProjectionBufferSize<<" last "<<(bLastProjection ? "True" : "False");
         logger(logger.LogDebug,msg.str());
