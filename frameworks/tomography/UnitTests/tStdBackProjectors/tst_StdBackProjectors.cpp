@@ -75,6 +75,10 @@ void TStdBackProjectors::test_AllProjectionsUsed_data()
     QTest::newRow("full buffer and one projection") << size_t(16) << size_t(17);
     QTest::newRow("two full buffers and a part")    << size_t(16) << size_t(40);
     QTest::newRow("buffer for one projection")      << size_t(1)  << size_t(3);
+    QTest::newRow("buffer 29, full")                << size_t(29) << size_t(29);
+    QTest::newRow("buffer 29, 100 projections")     << size_t(29) << size_t(100);
+    QTest::newRow("buffer 64, full")                << size_t(64) << size_t(64);
+    QTest::newRow("buffer 64, 100 projections")     << size_t(64) << size_t(100);
 }
 
 // Projection i has the value i+1 in all pixels: without filter the centre is the sum of these values.
