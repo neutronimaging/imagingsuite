@@ -1,14 +1,15 @@
 //<LICENSE>
 
 #include "../include/StdPreprocModules_global.h"
-#ifdef _OPENMP
-#include <omp.h>
-#endif
+#include <algorithm>
+#include <thread>
+
 #include <scalespace/ISSfilter2D.h>
 
 #include <ParameterHandling.h>
 #include <math/image_statistics.h>
 #include <strings/miscstring.h>
+#include <utilities/threadpool.h>
 
 #include "../include/ISSfilter.h"
 
@@ -92,25 +93,25 @@ int ISSfilter::ProcessCore(kipl::base::TImage<float,2> & img, std::map<std::stri
 
 int ISSfilter::ProcessCore(kipl::base::TImage<float,3> & img, std::map<std::string, std::string> & /*coeff*/)
 {
-    #pragma omp parallel
-	{
-		akipl::scalespace::ISSfilter<float> filter;
+    if (!m_threadPool)
+        m_threadPool = std::make_shared<kipl::utilities::ThreadPool>(std::max(1u,std::thread::hardware_concurrency()));
 
+    // One projection per task
+    m_threadPool->parallel_for(0,img.Size(2),1,[&](size_t first, size_t last) {
+        akipl::scalespace::ISSfilter<float> filter;
         kipl::base::TImage<float,2> slice(img.dims());
 
-		int N=static_cast<int>(img.Size(2));
-		#pragma omp for
-		for (int i=0; i<N; i++) {
-			memcpy(slice.GetDataPtr(),img.GetLinePtr(0,i),sizeof(float)*slice.Size());
-			float slope     = m_fSlope;
-			float intercept = m_fIntercept;
-			ScaleData(slice,slope,intercept);
-			filter.Process(slice,m_fTau,m_fLambda,m_fAlpha,m_nN);
-			RescaleData(slice,slope,intercept);
+        for (size_t i=first; i<last; ++i) {
+            float slope     = m_fSlope;
+            float intercept = m_fIntercept;
+            memcpy(slice.GetDataPtr(),img.GetLinePtr(0,i),sizeof(float)*slice.Size());
+            ScaleData(slice,slope,intercept);
+            filter.Process(slice,m_fTau,m_fLambda,m_fAlpha,m_nN);
+            RescaleData(slice,slope,intercept);
 
-			memcpy(img.GetLinePtr(0,i),slice.GetDataPtr(),sizeof(float)*slice.Size());
-		}
-	}
+            memcpy(img.GetLinePtr(0,i),slice.GetDataPtr(),sizeof(float)*slice.Size());
+        }
+    });
 
 	return 0;
 }

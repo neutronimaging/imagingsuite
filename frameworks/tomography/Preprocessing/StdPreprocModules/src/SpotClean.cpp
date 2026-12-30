@@ -3,9 +3,6 @@
 #include "../include/StdPreprocModules_global.h"
 #undef min
 #undef max
-#ifdef _OPENMP
-#include <omp.h>
-#endif
 #include <base/timage.h>
 #include <filters/filter.h>
 #include <filters/medianfilter.h>
@@ -194,18 +191,13 @@ kipl::base::TImage<float,2> SpotClean::StdDev(kipl::base::TImage<float,2> img, s
 kipl::base::TImage<float,2> SpotClean::ProcessLevelSets(kipl::base::TImage<float,2> img)
 {
 	kipl::base::TImage<float,2> s=DetectionImage(img,mDetection,nWindowSize);
-	int i;
-	#pragma omp parallel 
-	{
-		float *pS=s.GetDataPtr();
-		float *pImg=img.GetDataPtr();
-	
-		#pragma omp for
-        for (i=0; i<static_cast<int>(s.Size()); i++)
-				if (this->fThreshold < pS[i])
-					pImg[i]=0;
-		
-	}
+	const float *pS=s.GetDataPtr();
+	float *pImg=img.GetDataPtr();
+
+	for (size_t i=0; i<s.Size(); i++)
+		if (fThreshold < pS[i])
+			pImg[i]=0;
+
 	kipl::base::TImage<float,2> result;
 	result=FillHoles(img);
 	return result;

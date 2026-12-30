@@ -3,8 +3,12 @@
 #ifndef ISSFILTER_H_
 #define ISSFILTER_H_
 
+#include <memory>
+
 #include "StdPreprocModules_global.h"
 #include <PreprocModuleBase.h>
+
+namespace kipl { namespace utilities { class ThreadPool; } }
 
 class STDPREPROCMODULESSHARED_EXPORT ISSfilter: public PreprocModuleBase {
 public:
@@ -39,6 +43,8 @@ protected:
 
 	bool m_bErrorCurve;
 	float *m_fErrorCurve;
+
+    std::shared_ptr<kipl::utilities::ThreadPool> m_threadPool; ///< Threads for blocks of projections, created at first use
 
 };
 

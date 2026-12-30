@@ -2,10 +2,6 @@
 
 #include "../include/StdPreprocModules_global.h"
 
-#ifdef _OPENMP
-#include <omp.h>
-#endif
-
 #ifdef __aarch64__
     #pragma clang diagnostic push
 	#pragma clang diagnostic ignored "-Wold-style-cast"
