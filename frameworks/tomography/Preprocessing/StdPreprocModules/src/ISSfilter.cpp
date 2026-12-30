@@ -74,9 +74,11 @@ int ISSfilter::ProcessCore(kipl::base::TImage<float,2> & img, std::map<std::stri
 	akipl::scalespace::ISSfilter<float> filter;
 	filter.ErrorCurve(m_bErrorCurve);
 
-	ScaleData(img);
+	float slope     = m_fSlope;
+	float intercept = m_fIntercept;
+	ScaleData(img,slope,intercept);
 	filter.Process(img,m_fTau,m_fLambda,m_fAlpha,m_nN);
-	RescaleData(img);
+	RescaleData(img,slope,intercept);
 	if (m_bErrorCurve) {
         if (m_fErrorCurve!=nullptr)
 			delete [] m_fErrorCurve;
@@ -100,9 +102,11 @@ int ISSfilter::ProcessCore(kipl::base::TImage<float,3> & img, std::map<std::stri
 		#pragma omp for
 		for (int i=0; i<N; i++) {
 			memcpy(slice.GetDataPtr(),img.GetLinePtr(0,i),sizeof(float)*slice.Size());
-			ScaleData(slice);
+			float slope     = m_fSlope;
+			float intercept = m_fIntercept;
+			ScaleData(slice,slope,intercept);
 			filter.Process(slice,m_fTau,m_fLambda,m_fAlpha,m_nN);
-			RescaleData(slice);
+			RescaleData(slice,slope,intercept);
 
 			memcpy(img.GetLinePtr(0,i),slice.GetDataPtr(),sizeof(float)*slice.Size());
 		}
@@ -111,18 +115,18 @@ int ISSfilter::ProcessCore(kipl::base::TImage<float,3> & img, std::map<std::stri
 	return 0;
 }
 
-int ISSfilter::ScaleData(kipl::base::TImage<float,2> &img)
+int ISSfilter::ScaleData(kipl::base::TImage<float,2> &img, float &slope, float &intercept) const
 {
 	if (m_bScaleData) {
 		float *pImg=img.GetDataPtr();
 		if (m_bAutoScale) {
 			std::pair<double,double> stats=kipl::math::statistics(pImg, img.Size());
-			m_fIntercept=-static_cast<float>(stats.first);
-			m_fSlope=1.0f/static_cast<float>(stats.second);
+			intercept=-static_cast<float>(stats.first);
+			slope=1.0f/static_cast<float>(stats.second);
 		}
 
 		for (size_t i=0; i<img.Size(); i++) {
-			pImg[i]=pImg[i]*m_fSlope+m_fIntercept;
+			pImg[i]=pImg[i]*slope+intercept;
 		}
 
 		return 1;
@@ -131,13 +135,13 @@ int ISSfilter::ScaleData(kipl::base::TImage<float,2> &img)
 		return 0;
 }
 
-int ISSfilter::RescaleData(kipl::base::TImage<float,2> &img)
+int ISSfilter::RescaleData(kipl::base::TImage<float,2> &img, float slope, float intercept) const
 {
 	if (m_bScaleData) {
 		float *pImg=img.GetDataPtr();
-		float invslope=1.0f/m_fSlope;
+		float invslope=1.0f/slope;
 		for (size_t i=0; i<img.Size(); i++) {
-			pImg[i]=(pImg[i]-m_fIntercept)*invslope;
+			pImg[i]=(pImg[i]-intercept)*invslope;
 		}
 
 		return 1;

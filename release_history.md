@@ -11,6 +11,8 @@ Releases 4.1 to 4.5.1 are described on https://github.com/neutronimaging/imaging
 4. FullLogNorm with look-up table (`uselut`, off by default) gives the same result as without. Before, pixels without
    signal were not 0, values were rounded to integers and cut at 65535, and without open beam images the gray values were
    relative to the dose of the first projection.
+5. ISSfilter with automatic scaling could scale projections back with the values of another projection on Linux and
+   Windows: wrong gray values, different in each run.
 
 The first two are fixed in NICoreLib 4.7.0, which is now the minimum version. With it, the open beam and black body
 correction uses several threads on Mac too, and so do FullLogNorm and FullNorm.
