@@ -36,7 +36,7 @@ private slots:
     void test_TiltCorrection();
     void test_TiltCorrectionZeroAngle();
     void test_TiltCorrectionBlocks();
-    void test_TiltSign();
+    void test_CenterEstimator();
 
 };
 
@@ -343,8 +343,9 @@ void TStdBackProjectors::test_TiltCorrectionBlocks()
     }
 }
 
-// The estimator of MuhRec gives the angle with the sign that the back-projectors need (see test_TiltCorrection)
-void TStdBackProjectors::test_TiltSign()
+// The estimator of MuhRec gives the center and the sign of the angle that the back-projectors need (see test_TiltCorrection).
+// The center needs NICoreLib 4.7.1.
+void TStdBackProjectors::test_CenterEstimator()
 {
     const size_t cols = 200UL, rows = 200UL;
     const double tilt = 2.0, pivot = 100.0;
@@ -360,9 +361,16 @@ void TStdBackProjectors::test_TiltSign()
         }
     }
     ImagingAlgorithms::TomoCenter estimator;
-    float center = 0.0f, angle = 0.0f, pivotRow = 0.0f;
-    estimator.estimate(p0,p180,ImagingAlgorithms::TomoCenter::leastSquare,{0UL,0UL,cols,rows},true,center,angle,pivotRow);
-    QVERIFY2(std::fabs(static_cast<double>(angle)-tilt)<0.1,std::to_string(angle).c_str());
+    for (const auto method : {ImagingAlgorithms::TomoCenter::leastSquare,ImagingAlgorithms::TomoCenter::correlation})
+    {
+        float center = 0.0f, angle = 0.0f, pivotRow = 0.0f;
+        estimator.estimate(p0,p180,method,{0UL,0UL,cols,rows},true,center,angle,pivotRow);
+        const std::string msg = "method "+std::to_string(method)+", center "+std::to_string(center)+", angle "+std::to_string(angle)
+                                +", pivot "+std::to_string(pivotRow);
+        const double axis = 100.0-std::tan(tilt*std::acos(-1.0)/180.0)*(static_cast<double>(pivotRow)-pivot);
+        QVERIFY2(std::fabs(static_cast<double>(center)-axis)<0.2,msg.c_str());
+        QVERIFY2(std::fabs(static_cast<double>(angle)-tilt)<0.1,msg.c_str());
+    }
 }
 
 #ifdef __APPLE__

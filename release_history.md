@@ -18,6 +18,13 @@ not depend on the size of the blocks. The angle from the center dialog with the 
 and does not have to be changed (but see 7 below if it was set by hand). Cone beam reconstructions (FDK) have their own
 tilt correction, which was not changed.
 
+### Changed center of rotation
+**The center dialog gives centers that are 0.5 pixels lower than before with the method "Least square".** The old value was
+0.5 pixels too high for all back-projectors, parallel and cone beam. The method "Correlation" gave the mirrored center and an
+angle with the wrong sign; both are right now. Stored configurations keep their center: find it again to get the better
+value, or subtract 0.5 if it came from "Least square". If you always corrected the center by hand, do not do it any more.
+The same applies to `TomoCenter` in Python.
+
 ### Fixed issues
 1. MuhRec no longer hangs on a projection without signal (open beam correction with logarithm, all pixels invalid). It
    writes a warning to the log.
@@ -32,9 +39,9 @@ tilt correction, which was not changed.
 6. Without circular mask, the last row of the slices was 0 with threads (always on Mac, on Linux and Windows with the
    threading method "STL").
 7. The main window drew the tilted axis on the projection leaning to the wrong side. If you set the tilt angle by this line,
-   change its sign. Angles from the center dialog are not affected.
+   change its sign. Angles from the center dialog are not affected by this.
 
-The first two are fixed in NICoreLib 4.7.0, which is now the minimum version. With it, the open beam and black body
+The first two are fixed in NICoreLib 4.7.0 and the center in 4.7.1, which is now the minimum version. The open beam and black body
 correction uses several threads on Mac too, and so do FullLogNorm and FullNorm.
 
 The threading method "OpenMP" is removed from the back-projector and from the settings dialog, all platforms use threads
