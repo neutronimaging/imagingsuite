@@ -52,7 +52,8 @@ void MultiProjectionBP::BackProject()
 	const int SizeUm2	   	   = static_cast<int>(SizeU-2);
 	// const size_t NProjections  = nProjectionBufferSize;
 
-	__m128 column[2048];
+    std::vector<float> columnData(4*SizeZ); // The slices of the block at one position (x,y)
+    __m128 * const column = reinterpret_cast<__m128 *>(columnData.data());
 	
 	// This back projection is made for pillars in z
 	__m128 a,b;

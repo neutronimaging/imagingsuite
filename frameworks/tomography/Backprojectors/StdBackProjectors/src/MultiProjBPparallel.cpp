@@ -96,7 +96,8 @@ void MultiProjectionBPparallel::BackProjectLines(int first, int last)
     const size_t SizeV4		   = projections.Size(0)/4;
     const int SizeUm2	   	   = static_cast<int>(SizeU-2);
 
-    __m128 column[2048];
+    std::vector<float> columnData(4*SizeZ); // The slices of the block at one position (x,y)
+    __m128 * const column = reinterpret_cast<__m128 *>(columnData.data());
     __m128 a,b;
     float fPosU=0.0f;
     std::vector<float> fLocalStartUp(nProjCounter,0.0f);
