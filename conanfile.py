@@ -59,7 +59,7 @@ class MuhrecRecipe(ConanFile):
         # (zlib/[1.3.1] against zlib/[1.3.1])
         self.requires("nicorelib/[>=4.7.1 <5]")
         if self.options.gui:
-            self.requires("niguilib/[>=4.6 <5]")
+            self.requires("niguilib/[>=4.6.1 <5]")
 
     def build_requirements(self): # Only used if conanbuild.bat environment is used, such as by "conan build ."
         self.tool_requires("ninja/[1.13.1]")
