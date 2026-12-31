@@ -24,7 +24,7 @@ The project has a [public webpage](https://neutronimaging.github.io/) where you 
 ## Core and GUI libraries from Conan packages
 
 The build takes the core libraries from [NICoreLib](https://github.com/neutronimaging/NICoreLib) (`nicorelib/[>=4.7.1 <5]`)
-and the Qt GUI libraries from [NIGUILib](https://github.com/neutronimaging/NIGUILib) (`niguilib/[>=4.6 <5]`) as Conan
+and the Qt GUI libraries from [NIGUILib](https://github.com/neutronimaging/NIGUILib) (`niguilib/[>=4.6.1 <5]`) as Conan
 packages (roadmap #P1, #P2). The packages are on Cloudsmith; add its remotes once:
 
 ```bash
@@ -83,7 +83,7 @@ conan build . --profile:all profiles/<profile> --build=missing
 checks that MuhRec got their libraries. The GitHub workflow *Build with library checkouts* runs it on Linux, macOS and
 Windows with the branches of your choice, to test a change across the repositories before anything is merged.
 
-This needs NICoreLib 4.7 or newer and NIGUILib newer than 4.6.0 as checkouts (older recipes do not describe their
+This needs NICoreLib 4.7 or newer and NIGUILib 4.6.1 or newer as checkouts (older recipes do not describe their
 folders). Tested on all three platforms. Do not release from such a build.
 
 ## Licence and third-party software
