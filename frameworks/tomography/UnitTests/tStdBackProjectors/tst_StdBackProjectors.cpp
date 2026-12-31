@@ -13,6 +13,7 @@
 #include <MultiProjBP.h>
 #include <MultiProjBPparallel.h>
 #include <NNMultiProjBP.h>
+#include <tomocenter.h>
 
 class TStdBackProjectors : public QObject
 {
@@ -31,6 +32,11 @@ private slots:
     void test_AllProjectionsUsed();
     void test_MultiProjBPparallel_Process_data();
     void test_MultiProjBPparallel_Process();
+    void test_TiltCorrection_data();
+    void test_TiltCorrection();
+    void test_TiltCorrectionZeroAngle();
+    void test_TiltCorrectionBlocks();
+    void test_TiltSign();
 
 };
 
@@ -185,6 +191,178 @@ void TStdBackProjectors::test_MultiProjBPparallel_Process()
         for (size_t i=0; i<expected.Size(); ++i)
             QVERIFY2(actual[i]==expected[i],("slice "+std::to_string(z)+", row "+std::to_string(i/cols)+", column "+std::to_string(i%cols)).c_str());
     }
+}
+
+namespace {
+const size_t tiltCols = 64UL, tiltSlices = 96UL;
+
+ReconConfig tiltConfig(bool correct, float angle, float pivot, int threads = 3)
+{
+    ReconConfig config("");
+    config.System.nMaxThreads                = threads;
+    config.ProjectionInfo.nDims              = {tiltCols,tiltSlices};
+    config.ProjectionInfo.fCenter            = 0.5f*static_cast<float>(tiltCols);
+    config.ProjectionInfo.bCorrectTilt       = correct;
+    config.ProjectionInfo.fTiltAngle         = angle;
+    config.ProjectionInfo.fTiltPivotPosition = pivot;
+    config.MatrixInfo.bUseROI                = false;
+    return config;
+}
+
+std::vector<std::unique_ptr<StdBackProjectorBase>> allBackProjectors()
+{
+    std::vector<std::unique_ptr<StdBackProjectorBase>> bp;
+    bp.push_back(std::make_unique<MultiProjectionBP>());
+    bp.push_back(std::make_unique<MultiProjectionBPparallel>());
+    bp.push_back(std::make_unique<NearestNeighborBP>());
+    return bp;
+}
+
+// Back-projects the slices first to last-1 without filter and mask, count projections over 360 degrees
+void backProject(StdBackProjectorBase &bp, const ReconConfig &config, const kipl::base::TImage<float,3> &projections,
+                 size_t first, size_t last)
+{
+    const size_t cols = projections.Size(0), count = projections.Size(2);
+    auto parameters = bp.GetParameters();
+    parameters["usecircularmask"] = "false";
+    parameters["filtertype"]      = "none";
+    bp.Configure(config,parameters);
+    bp.SetROI({0UL,first,cols,last});
+
+    kipl::base::TImage<float,3> block({cols,last-first,count});
+    std::ostringstream weights, angles;
+    for (size_t i=0; i<count; ++i)
+    {
+        std::copy_n(projections.GetLinePtr(first,i),block.Size(0)*block.Size(1),block.GetLinePtr(0,i));
+        weights << "1 ";
+        angles  << 360.0*static_cast<double>(i)/static_cast<double>(count) << " ";
+    }
+    bp.Process(block,{{"weights",weights.str()},{"angles",angles.str()}});
+}
+
+kipl::base::TImage<float,3> tiltTestProjections(size_t count)
+{
+    kipl::base::TImage<float,3> projections({tiltCols,tiltSlices,count});
+    for (size_t i=0; i<projections.Size(); ++i)
+        projections[i] = 1.0f+static_cast<float>((i*7919UL)%1009UL)/1009.0f;
+    return projections;
+}
+}
+
+void TStdBackProjectors::test_TiltCorrection_data()
+{
+    QTest::addColumn<float>("angle");
+    QTest::addColumn<float>("pivot");
+    QTest::addColumn<size_t>("first");
+    QTest::newRow("1 degree")                        <<  1.0f << 48.0f  << size_t(0);
+    QTest::newRow("5 degrees, first row as pivot")   <<  5.0f << 0.0f   << size_t(0);
+    QTest::newRow("-5 degrees, pivot outside")       << -5.0f << 120.0f << size_t(0);
+    QTest::newRow("-5 degrees, block from slice 40") << -5.0f << 48.0f  << size_t(40);
+}
+
+// The gray value of the projection is the column, i.e. the back-projected value is the position on the detector.
+void TStdBackProjectors::test_TiltCorrection()
+{
+    QFETCH(float,angle);
+    QFETCH(float,pivot);
+    QFETCH(size_t,first);
+
+    kipl::base::TImage<float,3> projection({tiltCols,tiltSlices,1UL});
+    for (size_t i=0; i<projection.Size(); ++i)
+        projection[i] = static_cast<float>(i%tiltCols);
+
+    for (auto & bp : allBackProjectors())
+    {
+        const bool nearest = dynamic_cast<NearestNeighborBP *>(bp.get())!=nullptr;
+        backProject(*bp,tiltConfig(true,angle,pivot),projection,first,tiltSlices);
+
+        for (size_t z=first; z<tiltSlices; ++z)
+        {
+            const auto slice = bp->GetSlice(z-first);
+            const double axis = 0.5*static_cast<double>(tiltCols)
+                                -std::tan(static_cast<double>(angle)*std::acos(-1.0)/180.0)*(static_cast<double>(z)-static_cast<double>(pivot));
+            for (size_t y=20UL; y<44UL; ++y)
+            {
+                const double position = axis+static_cast<double>(y+1UL)-0.5*static_cast<double>(tiltCols);
+                const double value    = static_cast<double>(slice[y*tiltCols+tiltCols/2UL]);
+                const bool ok = nearest ? (position-1.001<value) && (value<position+0.001) : std::fabs(value-position)<1.0e-4;
+                QVERIFY2(ok,(bp->Name()+", slice "+std::to_string(z)+", row "+std::to_string(y)+": "+std::to_string(value)
+                             +", expected "+std::to_string(position)).c_str());
+            }
+        }
+    }
+}
+
+// The correction by 0 degrees gives the same slices as no correction, also at the borders of the projections
+void TStdBackProjectors::test_TiltCorrectionZeroAngle()
+{
+    const auto projections = tiltTestProjections(20UL);
+    auto corrected = allBackProjectors();
+    auto plain     = allBackProjectors();
+    for (size_t i=0; i<plain.size(); ++i)
+    {
+        backProject(*corrected[i],tiltConfig(true,0.0f,10.0f),projections,0UL,tiltSlices);
+        backProject(*plain[i],tiltConfig(false,0.0f,0.0f),projections,0UL,tiltSlices);
+        for (size_t z=0; z<tiltSlices; ++z)
+        {
+            const auto a = corrected[i]->GetSlice(z), b = plain[i]->GetSlice(z);
+            for (size_t p=0; p<b.Size(); ++p)
+                QVERIFY2(a[p]==b[p],(plain[i]->Name()+", slice "+std::to_string(z)+", pixel "+std::to_string(p)).c_str());
+        }
+    }
+}
+
+// The same slices for any division into blocks, and with and without threads
+void TStdBackProjectors::test_TiltCorrectionBlocks()
+{
+    const auto projections = tiltTestProjections(20UL);
+    const auto config = tiltConfig(true,-3.0f,30.0f);
+
+    MultiProjectionBP serial;
+    backProject(serial,config,projections,0UL,tiltSlices);
+    for (auto & bp : allBackProjectors())
+    {
+        const bool nearest = dynamic_cast<NearestNeighborBP *>(bp.get())!=nullptr;
+        NearestNeighborBP nearestReference;
+        if (nearest)
+            backProject(nearestReference,config,projections,0UL,tiltSlices);
+        StdBackProjectorBase & reference = nearest ? static_cast<StdBackProjectorBase &>(nearestReference) : serial;
+
+        const std::vector<size_t> blocks = {0UL,4UL,40UL,tiltSlices};
+        for (size_t block=1; block<blocks.size(); ++block)
+        {
+            const size_t first = blocks[block-1];
+            backProject(*bp,config,projections,first,blocks[block]);
+            for (size_t z=first; z<blocks[block]; ++z)
+            {
+                const auto a = bp->GetSlice(z-first), b = reference.GetSlice(z);
+                for (size_t p=0; p<b.Size(); ++p)
+                    QVERIFY2(a[p]==b[p],(bp->Name()+", slice "+std::to_string(z)+", pixel "+std::to_string(p)).c_str());
+            }
+        }
+    }
+}
+
+// The estimator of MuhRec gives the angle with the sign that the back-projectors need (see test_TiltCorrection)
+void TStdBackProjectors::test_TiltSign()
+{
+    const size_t cols = 200UL, rows = 200UL;
+    const double tilt = 2.0, pivot = 100.0;
+    kipl::base::TImage<float,2> p0({cols,rows}), p180({cols,rows});
+    for (size_t v=0; v<rows; ++v)
+    {
+        const double axis = 100.0-std::tan(tilt*std::acos(-1.0)/180.0)*(static_cast<double>(v)-pivot);
+        for (size_t u=0; u<cols; ++u)
+        {   // A spot 10 pixels from the axis, at 180 degrees on the other side
+            const double x = static_cast<double>(u)-axis;
+            p0[v*cols+u]   = static_cast<float>(std::exp(-0.005*(x-10.0)*(x-10.0)));
+            p180[v*cols+u] = static_cast<float>(std::exp(-0.005*(x+10.0)*(x+10.0)));
+        }
+    }
+    ImagingAlgorithms::TomoCenter estimator;
+    float center = 0.0f, angle = 0.0f, pivotRow = 0.0f;
+    estimator.estimate(p0,p180,ImagingAlgorithms::TomoCenter::leastSquare,{0UL,0UL,cols,rows},true,center,angle,pivotRow);
+    QVERIFY2(std::fabs(static_cast<double>(angle)-tilt)<0.1,std::to_string(angle).c_str());
 }
 
 #ifdef __APPLE__

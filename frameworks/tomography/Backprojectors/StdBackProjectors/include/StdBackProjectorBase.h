@@ -49,6 +49,11 @@ protected:
     virtual void ClearAll();
 
 	virtual void BackProject()=0;
+
+    /// Shift of the position on the detector for each slice of the current block, for a tilted acquisition axis.
+    /// The axis is at fCenter-shift; the shift is 0 in the slice fTiltPivotPosition, slices counted from the first row
+    /// of the projections. The sign of the angle is that of ImagingAlgorithms::TomoCenter.
+    std::vector<float> TiltShift(size_t slices) const;
 	std::vector<std::pair<ProjectionInfo, kipl::base::TImage<float, 2> > > ProjectionList;
 	kipl::base::TImage<float,3> projections;
 	size_t nProjCounter; //!< Counts the projections in the buffer
