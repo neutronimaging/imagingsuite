@@ -531,8 +531,9 @@ void MuhRecMainWindow::CenterOfRotationChanged()
     {
         double pivot=ui->dspinTiltPivot->value();
         double tantilt=tan(ui->dspinTiltAngle->value()*3.1415/180.0);
-        coords[0].setX(coords[0].x()-tantilt*pivot);
-        coords[1].setX(coords[1].x()+tantilt*(coords[1].y()-pivot));
+        // Sign as in the center estimator and the back-projectors: the axis is at center-tan(tilt)*(y-pivot)
+        for (auto & coord : coords)
+            coord.setX(coord.x()-tantilt*(coord.y()-pivot));
     }
 
     ui->projectionViewer->set_plot(coords,Qt::red,0);
