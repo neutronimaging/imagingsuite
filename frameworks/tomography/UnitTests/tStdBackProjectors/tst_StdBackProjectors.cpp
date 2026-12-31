@@ -32,6 +32,7 @@ private slots:
     void test_AllProjectionsUsed();
     void test_LargeProjectionBuffer();
     void test_LargeSliceBlock();
+    void test_AnyNumberOfSlices();
     void test_MultiProjBPparallel_Process_data();
     void test_MultiProjBPparallel_Process();
     void test_TiltCorrection_data();
@@ -310,6 +311,42 @@ void TStdBackProjectors::test_LargeSliceBlock()
                 QVERIFY(expected[cols/2UL*cols+cols/2UL]>0.0f);
                 for (size_t i=0; i<expected.Size(); ++i)
                     QVERIFY2(actual[i]==expected[i],(large[k]->Name()+", slice "+std::to_string(z)+", pixel "+std::to_string(i)).c_str());
+            }
+        }
+    }
+}
+
+// The slices do not depend on the number of slices in the block. The last slices beyond a multiple of 4 are not computed.
+void TStdBackProjectors::test_AnyNumberOfSlices()
+{
+    const size_t cols = 32UL, slices = 36UL, count = 20UL;
+    kipl::base::TImage<float,3> projections({cols,slices,count});
+    for (size_t i=0; i<projections.Size(); ++i)
+        projections[i] = 1.0f+static_cast<float>((i*7919UL)%1009UL)/1009.0f;
+
+    ReconConfig config("");
+    config.ProjectionInfo.nDims        = {cols,slices};
+    config.ProjectionInfo.fCenter      = 0.5f*static_cast<float>(cols);
+    config.ProjectionInfo.bCorrectTilt = false;
+    config.MatrixInfo.bUseROI          = false;
+
+    for (auto & bp : allBackProjectors())
+    {
+        backProject(*bp,config,projections,0UL,slices);
+        std::vector<kipl::base::TImage<float,2>> expected;
+        for (size_t z=0; z<slices; ++z)
+            expected.push_back(bp->GetSlice(z));
+
+        for (size_t n : {5UL,9UL,10UL,11UL,33UL})
+        {
+            backProject(*bp,config,projections,0UL,n);
+            for (size_t z=0; z<n/4UL*4UL; ++z)
+            {
+                const auto actual = bp->GetSlice(z);
+                QVERIFY(expected[z][cols/2UL*cols+cols/2UL]>0.0f);
+                for (size_t i=0; i<actual.Size(); ++i)
+                    QVERIFY2(actual[i]==expected[z][i],(bp->Name()+", "+std::to_string(n)+" slices, slice "+std::to_string(z)
+                                                        +", pixel "+std::to_string(i)).c_str());
             }
         }
     }
