@@ -50,7 +50,6 @@ void NearestNeighborBP::BackProject()
 	const size_t SizeZ         = volume.Size(0)>>2; // Already adjusted by a factor 4
 	// const size_t SizeV4		   = SizeV>>2;
 	const int SizeUm2	   	   = static_cast<int>(SizeU-2);
-	const size_t NProjections=nProjectionBufferSize;
 	__m128 column[2048];
 	
 	// This back projection is made for pillars in z
@@ -65,7 +64,7 @@ void NearestNeighborBP::BackProject()
 			const size_t cfStartX = mask[y-1].first;
 			const size_t cfStopX  = mask[y-1].second;
 
-			for (size_t i=0; i<NProjections; i++) {
+			for (size_t i=0; i<nProjCounter; i++) {
 				fLocalStartU[i]=fStartU[i] + fCos[i]*y;
 			}
 			
@@ -88,7 +87,7 @@ void NearestNeighborBP::BackProject()
 			const size_t cfStartX = mask[y-1].first;
 			const size_t cfStopX  = mask[y-1].second;
 
-			for (size_t i=0; i<NProjections; i++) {
+			for (size_t i=0; i<nProjCounter; i++) {
 				fLocalStartU[i]=fStartU[i] + fCos[i]*y;
 			}
 

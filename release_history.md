@@ -40,6 +40,8 @@ The same applies to `TomoCenter` in Python.
    threading method "STL").
 7. The main window drew the tilted axis on the projection leaning to the wrong side. If you set the tilt angle by this line,
    change its sign. Angles from the center dialog are not affected by this.
+8. The parallel beam back-projectors gave wrong slices or crashed with a `ProjectionBufferSize` above 1024 in scans with more
+   than 1024 projections. Any size works now, but more than 256 is not useful: the buffer is for better use of the cache.
 
 The first two are fixed in NICoreLib 4.7.0 and the center in 4.7.1, which is now the minimum version. The open beam and black body
 correction uses several threads on Mac too, and so do FullLogNorm and FullNorm.

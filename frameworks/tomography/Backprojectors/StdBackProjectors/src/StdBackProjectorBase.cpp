@@ -57,12 +57,10 @@ void StdBackProjectorBase::ClearAll()
 	MatrixCenterX=0;
 
     ProjCenter=0.0f;
-	memset(fWeights,0,sizeof(float)*1024);
-	memset(fSin,0,sizeof(float)*1024);
-	memset(fCos,0,sizeof(float)*1024);
-	memset(fStartU,0,sizeof(float)*1024);
-	memset(fLocalStartU,0,sizeof(float)*1024);
-	logger(kipl::logging::Logger::LogVerbose,"Leave clear all");
+    for (auto values : {&fWeights,&fSin,&fCos,&fStartU,&fLocalStartU})
+        values->assign(nProjectionBufferSize,0.0f);
+
+    logger(kipl::logging::Logger::LogVerbose,"Leave clear all");
 }
 
 
