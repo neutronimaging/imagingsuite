@@ -50,7 +50,8 @@ void NearestNeighborBP::BackProject()
 	const size_t SizeZ         = volume.Size(0)>>2; // Already adjusted by a factor 4
 	// const size_t SizeV4		   = SizeV>>2;
 	const int SizeUm2	   	   = static_cast<int>(SizeU-2);
-	__m128 column[2048];
+    std::vector<float> columnData(4*SizeZ); // The slices of the block at one position (x,y)
+    __m128 * const column = reinterpret_cast<__m128 *>(columnData.data());
 	
 	// This back projection is made for pillars in z
 	float fPosU=0.0f;
