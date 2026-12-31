@@ -43,6 +43,9 @@ The same applies to `TomoCenter` in Python.
 8. The parallel beam back-projectors gave wrong slices or crashed with a `ProjectionBufferSize` above 1024 in scans with more
    than 1024 projections, and crashed with a `SliceBlock` well above 8192. Any size works now, but a buffer of more than 256
    projections is not useful: it is for better use of the cache.
+9. `MultiProjBP` without tilt correction gave wrong values in all slices of a block if its number of slices is not a multiple
+   of 4, usually the last block of a scan. Repeat reconstructions made with this back-projector if this is the case. The
+   default `MultiProjBPparallel` and `NNMultiProjBP` are not affected.
 
 The first two are fixed in NICoreLib 4.7.0 and the center in 4.7.1, which is now the minimum version. The open beam and black body
 correction uses several threads on Mac too, and so do FullLogNorm and FullNorm.
