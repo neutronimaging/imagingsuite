@@ -30,6 +30,7 @@ private slots:
     void test_NNMultiProjBP_Initialize();
     void test_AllProjectionsUsed_data();
     void test_AllProjectionsUsed();
+    void test_LargeProjectionBuffer();
     void test_MultiProjBPparallel_Process_data();
     void test_MultiProjBPparallel_Process();
     void test_TiltCorrection_data();
@@ -220,12 +221,13 @@ std::vector<std::unique_ptr<StdBackProjectorBase>> allBackProjectors()
 
 // Back-projects the slices first to last-1 without filter and mask, count projections over 360 degrees
 void backProject(StdBackProjectorBase &bp, const ReconConfig &config, const kipl::base::TImage<float,3> &projections,
-                 size_t first, size_t last)
+                 size_t first, size_t last, size_t bufferSize = 16UL)
 {
     const size_t cols = projections.Size(0), count = projections.Size(2);
     auto parameters = bp.GetParameters();
-    parameters["usecircularmask"] = "false";
-    parameters["filtertype"]      = "none";
+    parameters["usecircularmask"]      = "false";
+    parameters["filtertype"]           = "none";
+    parameters["ProjectionBufferSize"] = std::to_string(bufferSize);
     bp.Configure(config,parameters);
     bp.SetROI({0UL,first,cols,last});
 
@@ -247,6 +249,35 @@ kipl::base::TImage<float,3> tiltTestProjections(size_t count)
         projections[i] = 1.0f+static_cast<float>((i*7919UL)%1009UL)/1009.0f;
     return projections;
 }
+}
+
+// A buffer for more than 1024 projections gives the same result as a small one
+void TStdBackProjectors::test_LargeProjectionBuffer()
+{
+    const size_t cols = 32UL, slices = 8UL, count = 1100UL;
+    kipl::base::TImage<float,3> projections({cols,slices,count});
+    for (size_t i=0; i<projections.Size(); ++i)
+        projections[i] = 1.0f+static_cast<float>((i*7919UL)%1009UL)/1009.0f;
+
+    ReconConfig config("");
+    config.ProjectionInfo.nDims        = {cols,slices};
+    config.ProjectionInfo.fCenter      = 0.5f*static_cast<float>(cols);
+    config.ProjectionInfo.bCorrectTilt = false;
+    config.MatrixInfo.bUseROI          = false;
+
+    auto small = allBackProjectors(), large = allBackProjectors();
+    for (size_t k=0; k<small.size(); ++k)
+    {
+        backProject(*small[k],config,projections,0UL,slices,16UL);
+        backProject(*large[k],config,projections,0UL,slices,count);
+        for (size_t z=0; z<slices; ++z)
+        {
+            const auto expected = small[k]->GetSlice(z), actual = large[k]->GetSlice(z);
+            QVERIFY(expected[cols/2UL*cols+cols/2UL]>0.0f);
+            for (size_t i=0; i<expected.Size(); ++i)
+                QVERIFY2(actual[i]==expected[i],(large[k]->Name()+", slice "+std::to_string(z)+", pixel "+std::to_string(i)).c_str());
+        }
+    }
 }
 
 void TStdBackProjectors::test_TiltCorrection_data()

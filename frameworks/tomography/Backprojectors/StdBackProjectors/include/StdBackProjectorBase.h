@@ -63,13 +63,16 @@ protected:
 	size_t MatrixCenterX;
 
 	float ProjCenter;
-	float fWeights[1024];
-	float fSin[1024];
-	float fCos[1024];
-	float fStartU[1024];
-	float fLocalStartU[1024];
+    // One element per projection in the buffer, allocated with the buffer in SetROI
+    std::vector<float> fWeights;
+    std::vector<float> fSin;
+    std::vector<float> fCos;
+    std::vector<float> fStartU;
+    std::vector<float> fLocalStartU;
 
-	size_t nProjectionBufferSize;
+    /// Number of projections that are back-projected together. The buffer makes better use of the cache; it does not have to
+    /// hold the whole scan, and more than 256 projections are not useful.
+    size_t nProjectionBufferSize;
 	size_t nSliceBlock;
 	size_t nSubVolume[2];
 	float fRotation;
