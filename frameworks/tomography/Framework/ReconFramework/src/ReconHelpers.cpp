@@ -1,5 +1,6 @@
 //<LICENSE>
 
+#include <algorithm>
 #include <iostream>
 #include <sstream>
 #include <string>
@@ -77,12 +78,39 @@ bool BuildFileList( const ReconConfig & config,
     }
     else
     {
-        size_t skip=0;
+        const auto &skipList = config.ProjectionInfo.nlSkipList;
+        const auto skipMode  = config.ProjectionInfo.skipListMode;
+        const size_t first   = config.ProjectionInfo.nFirstIndex;
+        const size_t last    = config.ProjectionInfo.nLastIndex;
+        size_t skip=0; // Number of dropped projections (retakes), the following projections take their angles
+
+        // Moves the index to the next projection that is not in the list
+        auto nextProjection = [&](size_t &i, size_t step)
+        {
+            while (skipMode!=ReconConfig::cProjections::SkipMode_None && i<=last && skipList.count(i)!=0UL)
+            {
+                if (skipMode==ReconConfig::cProjections::SkipMode_Drop)
+                {
+                    logger.message("Dropped projection "+std::to_string(i));
+                    ++i;
+                    ++skip;
+                }
+                else
+                {
+                    logger.message("Skipped projection "+std::to_string(i));
+                    i+=step;
+                }
+            }
+            return i<=last;
+        };
+
         switch (config.ProjectionInfo.scantype)
         {
             case ReconConfig::cProjections::SequentialScan :
                {
-                    size_t nCountAdjust = config.ProjectionInfo.skipListMode == ReconConfig::cProjections::SkipMode_Drop ? config.ProjectionInfo.nlSkipList.size() : 0;
+                    size_t nCountAdjust = 0;
+                    if (skipMode==ReconConfig::cProjections::SkipMode_Drop)
+                        nCountAdjust = static_cast<size_t>(std::count_if(skipList.begin(),skipList.end(),[&](size_t i) { return first<=i && i<=last; }));
                     const float fAngleStep  = (config.ProjectionInfo.fScanArc[1]-config.ProjectionInfo.fScanArc[0])/
                                                static_cast<float>(config.ProjectionInfo.nLastIndex-config.ProjectionInfo.nFirstIndex-nCountAdjust);
 
@@ -92,31 +120,8 @@ bool BuildFileList( const ReconConfig & config,
                         (i<=config.ProjectionInfo.nLastIndex);
                         i+=config.ProjectionInfo.nProjectionStep)
                     {
-                        while (config.ProjectionInfo.nlSkipList.find(i) != config.ProjectionInfo.nlSkipList.end()) // Loop until no more skips
-                        {
-                            switch (config.ProjectionInfo.skipListMode)
-                            {
-                                case ReconConfig::cProjections::SkipMode_None:
-                                    break;
-                                case ReconConfig::cProjections::SkipMode_Skip:
-                                    if (config.ProjectionInfo.nlSkipList.find(i) != config.ProjectionInfo.nlSkipList.end())
-                                    {
-                                        logger.message("Skipped projection "+std::to_string(i));
-                                        i+=config.ProjectionInfo.nProjectionStep;
-                                    }
-                                    break;
-                                case ReconConfig::cProjections::SkipMode_Drop:
-                                    if (config.ProjectionInfo.nlSkipList.find(i) != config.ProjectionInfo.nlSkipList.end())
-                                    {
-                                        logger.message("Dropped projection " + std::to_string(i));
-                                        ++i;
-                                        ++skip;
-                                    }
-                                    break;
-                                default:
-                                    throw ReconException("Unknown skip list mode in BuildFileList",__FILE__,__LINE__);
-                            }
-                        }
+                        if (!nextProjection(i,config.ProjectionInfo.nProjectionStep))
+                            break;
 
                         angle=(i-config.ProjectionInfo.nFirstIndex-skip)*fAngleStep+config.ProjectionInfo.fScanArc[0];
 
@@ -144,41 +149,14 @@ bool BuildFileList( const ReconConfig & config,
 					if ((arc!=180.0f) && (arc!=360.0f))
 						throw ReconException("The golden ratio reconstruction requires arc to be 180 or 360 degrees",__FILE__,__LINE__);
 
-                    // Fixing the skips before the first projection
-                    for (size_t i=0; i<config.ProjectionInfo.nFirstIndex; i++)
-                    {
-                        switch (config.ProjectionInfo.skipListMode) 
-                        {
-                            case ReconConfig::cProjections::SkipMode_None: break;
-                            case ReconConfig::cProjections::SkipMode_Skip: 
-                                logger.message("Skipped projection "+std::to_string(i));
-                                ++i;
-                            break;
-                            case ReconConfig::cProjections::SkipMode_Drop:
-                                logger.message("Dropped projection "+std::to_string(i)); 
-                                ++i;
-                                ++skip;
-                            break;
-                        }
-					}
+                    // Retakes before the first projection
+                    if (skipMode==ReconConfig::cProjections::SkipMode_Drop)
+                        skip = static_cast<size_t>(std::count_if(skipList.begin(),skipList.end(),[&](size_t i) { return i<first; }));
 
-					for (size_t i=config.ProjectionInfo.nFirstIndex;
-                        (i<=(config.ProjectionInfo.nLastIndex+skip));
-						i++)
-					{
-                        switch (config.ProjectionInfo.skipListMode) 
-                        {
-                            case ReconConfig::cProjections::SkipMode_None: break;
-                            case ReconConfig::cProjections::SkipMode_Skip: 
-                                logger.message("Skipped projection "+std::to_string(i));
-                                ++i;
+                    for (size_t i=first; i<=last; ++i)
+                    {
+                        if (!nextProjection(i,1UL))
                             break;
-                            case ReconConfig::cProjections::SkipMode_Drop:
-                                logger.message("Dropped projection "+std::to_string(i)); 
-                                ++i;
-                                ++skip;
-                            break;
-                        }
 
                         kipl::strings::filenames::MakeFileName(config.ProjectionInfo.sPath+config.ProjectionInfo.sFileMask,i,fname,ext,'#','0');
 
@@ -203,6 +181,9 @@ bool BuildFileList( const ReconConfig & config,
 				throw ReconException("Unknown scan type in BuildFileList",__FILE__,__LINE__);
 		}
 	}
+
+    if (multiProjectionList.empty())
+        throw ReconException("No projections to read: check the first and last index and the skip list",__FILE__,__LINE__);
 
     ComputeWeights(config,multiProjectionList,ProjectionList);
     msg.str(""); msg<<"proj list size="<<ProjectionList.size();

@@ -5,7 +5,10 @@
 #include <sstream>
 #include <iomanip>
 #include <algorithm>
+#include <cstdlib>
 #include <thread>
+
+#include <libxml/tree.h>
 
 #include <strings/miscstring.h>
 #include <strings/string2array.h>
@@ -16,6 +19,34 @@
 
 #include "../include/ReconConfig.h"
 #include "../include/ReconException.h"
+
+namespace {
+/// The shortest text with at least 6 digits that gives the same number when it is read
+std::string number(float value)
+{
+    std::string text;
+    for (int digits=6; digits<=9; ++digits)
+    {
+        std::ostringstream str;
+        str<<std::setprecision(digits)<<value;
+        text = str.str();
+        if (std::strtof(text.c_str(),nullptr)==value)
+            break;
+    }
+    return text;
+}
+
+/// Replaces the characters with a meaning in XML, such as & and <
+std::string xmlText(const std::string &text)
+{
+    xmlChar *encoded = xmlEncodeSpecialChars(nullptr,reinterpret_cast<const xmlChar *>(text.c_str()));
+    if (encoded==nullptr)
+        throw ReconException("Failed to encode a text for the configuration file",__FILE__,__LINE__);
+    const std::string result = reinterpret_cast<const char *>(encoded);
+    xmlFree(encoded);
+    return result;
+}
+}
 
 
 ReconConfig::ReconConfig(const std::string &appPath) :
@@ -322,6 +353,7 @@ void ReconConfig::ParseProjections(xmlTextReaderPtr reader)
 
             if (sName=="resolution")      kipl::strings::String2Array(sValue,ProjectionInfo.fResolution,2);
             if (sName=="binning")         ProjectionInfo.fBinning        = std::stof(sValue);
+            if (sName=="margin")          ProjectionInfo.nMargin         = std::stoul(sValue);
 
 	        if (sName=="firstindex")      ProjectionInfo.nFirstIndex     = atoi(sValue.c_str());
 	        if (sName=="lastindex")       ProjectionInfo.nLastIndex          = atoi(sValue.c_str());
@@ -452,8 +484,8 @@ void ReconConfig::ParseMatrix(xmlTextReaderPtr reader)
 	        
 	        if (sName=="dims")              kipl::strings::String2Array(sValue,MatrixInfo.nDims,3);
 			if (sName=="serialize") 		MatrixInfo.bAutomaticSerialize = kipl::strings::string2bool(sValue);
-	        if (sName=="path") 				MatrixInfo.sDestinationPath    = sValue;
-	        if (sName=="matrixname") 	  	MatrixInfo.sFileMask           = sValue;
+	        if (sName=="path") 				MatrixInfo.sDestinationPath    = value!=nullptr ? sValue : "";
+	        if (sName=="matrixname") 	  	MatrixInfo.sFileMask           = value!=nullptr ? sValue : "";
 			if (sName=="filetype")			string2enum(sValue,MatrixInfo.FileType);
             if (sName=="firstindex") 		MatrixInfo.nFirstIndex         = std::stoul(sValue);
 	        if (sName=="grayinterval") 
@@ -792,8 +824,8 @@ std::string ReconConfig::cProjections::WriteXML(int indent)
 	str<<setw(indent)  <<" "<<"<projections>"<<std::endl;
 	str<<setw(indent+4)  <<" "<<"<dims>"<<nDims[0]<<" "<<nDims[1]<<"</dims>"<<std::endl;
     str<<setw(indent+4)  <<" "<<"<beamgeometry>"<<beamgeometry<<"</beamgeometry>"<<std::endl;
-	str<<setw(indent+4)  <<" "<<"<resolution>"<<fResolution[0]<<" "<<fResolution[1]<<"</resolution>"<<std::endl;
-	str<<setw(indent+4)  <<" "<<"<binning>"<<fBinning<<"</binning>\n";
+	str<<setw(indent+4)  <<" "<<"<resolution>"<<number(fResolution[0])<<" "<<number(fResolution[1])<<"</resolution>"<<std::endl;
+	str<<setw(indent+4)  <<" "<<"<binning>"<<number(fBinning)<<"</binning>\n";
     str<<setw(indent+4)  <<" "<<"<margin>"<<nMargin<<"</margin>\n";
 	str<<setw(indent+4)  <<" "<<"<firstindex>"<<nFirstIndex<<"</firstindex>"<<std::endl;
 	str<<setw(indent+4)  <<" "<<"<lastindex>"<<nLastIndex<<"</lastindex>"<<std::endl;
@@ -808,30 +840,30 @@ std::string ReconConfig::cProjections::WriteXML(int indent)
 	str<<setw(indent+4)  <<" "<<"<scantype>"<<scantype<<"</scantype>"<<std::endl;
     str<<setw(indent+4)  <<" "<<"<goldenstartidx>"<<nGoldenStartIdx<<"</goldenstartidx>"<<std::endl;
     str<<setw(indent+4)  <<" "<<"<imagetype>"<<enum2string(imagetype)<<"</imagetype>"<<std::endl;
-	str<<setw(indent+4)  <<" "<<"<center>"<<fCenter<<"</center>"<<std::endl;
-    str<<setw(indent+4)  <<" "<<"<sod>"<<fSOD<<"</sod>"<<std::endl;
-    str<<setw(indent+4)  <<" "<<"<sdd>"<<fSDD<<"</sdd>"<<std::endl;
+	str<<setw(indent+4)  <<" "<<"<center>"<<number(fCenter)<<"</center>"<<std::endl;
+    str<<setw(indent+4)  <<" "<<"<sod>"<<number(fSOD)<<"</sod>"<<std::endl;
+    str<<setw(indent+4)  <<" "<<"<sdd>"<<number(fSDD)<<"</sdd>"<<std::endl;
     str<<setw(indent+4)  <<" "<<"<direction>"<<eDirection<<"</direction>"<<std::endl;
     str<<setw(indent+4)  <<" "<<"<pPoint>"<<fpPoint[0]<<" "<<fpPoint[1]<<"</pPoint>"<<std::endl;
 	str<<setw(indent+4)  <<" "<<"<translation>"<<(bTranslate==true ? "true" : "false")<<"</translation>"<<std::endl;
-	str<<setw(indent+4)  <<" "<<"<tiltangle>"<<fTiltAngle<<"</tiltangle>"<<std::endl;
-	str<<setw(indent+4)  <<" "<<"<tiltpivot>"<<fTiltPivotPosition<<"</tiltpivot>"<<std::endl;
+	str<<setw(indent+4)  <<" "<<"<tiltangle>"<<number(fTiltAngle)<<"</tiltangle>"<<std::endl;
+	str<<setw(indent+4)  <<" "<<"<tiltpivot>"<<number(fTiltPivotPosition)<<"</tiltpivot>"<<std::endl;
 	str<<setw(indent+4)  <<" "<<"<correcttilt>"<<(bCorrectTilt==true ? "true" : "false")<<"</correcttilt>"<<std::endl;
 
-	str<<setw(indent+4)  <<" "<<"<filemask>"<<sFileMask<<"</filemask>"<<std::endl;
-	str<<setw(indent+4)  <<" "<<"<path>"<<sPath<<"</path>"<<std::endl;
+	str<<setw(indent+4)  <<" "<<"<filemask>"<<xmlText(sFileMask)<<"</filemask>"<<std::endl;
+	str<<setw(indent+4)  <<" "<<"<path>"<<xmlText(sPath)<<"</path>"<<std::endl;
 
-	str<<setw(indent+4)  <<" "<<"<referencepath>"<<sReferencePath<<"</referencepath>"<<std::endl;
-	str<<setw(indent+4)  <<" "<<"<obfilemask>"<<sOBFileMask<<"</obfilemask>"<<std::endl;
+	str<<setw(indent+4)  <<" "<<"<referencepath>"<<xmlText(sReferencePath)<<"</referencepath>"<<std::endl;
+	str<<setw(indent+4)  <<" "<<"<obfilemask>"<<xmlText(sOBFileMask)<<"</obfilemask>"<<std::endl;
 	str<<setw(indent+4)  <<" "<<"<obfirstindex>"<<nOBFirstIndex<<"</obfirstindex>"<<std::endl;
 	str<<setw(indent+4)  <<" "<<"<obcount>"<<nOBCount<<"</obcount>"<<std::endl;
-	str<<setw(indent+4)  <<" "<<"<dcfilemask>"<<sDCFileMask<<"</dcfilemask>"<<std::endl;
+	str<<setw(indent+4)  <<" "<<"<dcfilemask>"<<xmlText(sDCFileMask)<<"</dcfilemask>"<<std::endl;
 	str<<setw(indent+4)  <<" "<<"<dcfirstindex>"<<nDCFirstIndex<<"</dcfirstindex>"<<std::endl;
 	str<<setw(indent+4)  <<" "<<"<dccount>"<<nDCCount<<"</dccount>"<<std::endl;
 	str<<setw(indent+4)  <<" "<<"<roi>"<<roi[0]<<" "<<roi[1]<<" "<<roi[2]<<" "<<roi[3]<<"</roi>"<<std::endl;
     str<<setw(indent+4)  <<" "<<"<projroi>"<<projection_roi[0]<<" "<<projection_roi[1]<<" "<<projection_roi[2]<<" "<<projection_roi[3]<<"</projroi>"<<std::endl;
 	str<<setw(indent+4)  <<" "<<"<doseroi>"<<dose_roi[0]<<" "<<dose_roi[1]<<" "<<dose_roi[2]<<" "<<dose_roi[3]<<"</doseroi>"<<std::endl;
-	str<<setw(indent+4)  <<" "<<"<scanarc>"<<fScanArc[0]<<" "<<fScanArc[1]<<"</scanarc>"<<std::endl;
+	str<<setw(indent+4)  <<" "<<"<scanarc>"<<number(fScanArc[0])<<" "<<number(fScanArc[1])<<"</scanarc>"<<std::endl;
 	str<<setw(indent+4)  <<" "<<"<rotate>"<<eRotate<<"</rotate>"<<std::endl;
     str<<setw(indent+4)  <<" "<<"<flip>"<<eFlip<<"</flip>"<<std::endl;
 	str<<setw(indent)  <<" "<<"</projections>"<<std::endl;
@@ -949,16 +981,16 @@ std::string ReconConfig::cMatrix::WriteXML(int indent)
 
 	str<<setw(indent)  <<" "<<"<matrix>"<<std::endl;
     str<<setw(indent+4)  <<" "<<"<dims>"<<nDims[0]<<" "<<nDims[1]<<" "<<nDims[2]<<"</dims>"<<std::endl;
-    str<<setw(indent+4)  <<" "<<"<rotation>"<<fRotation<<"</rotation>"<<std::endl;
+    str<<setw(indent+4)  <<" "<<"<rotation>"<<number(fRotation)<<"</rotation>"<<std::endl;
     str<<setw(indent+4)  <<" "<<"<serialize>"<<(bAutomaticSerialize==true ? "true" : "false")<<"</serialize>"<<std::endl;
-    str<<setw(indent+4)  <<" "<<"<path>"<<sDestinationPath<<"</path>"<<std::endl;
-    str<<setw(indent+4)  <<" "<<"<matrixname>"<<sFileMask<<"</matrixname>"<<std::endl;
+    str<<setw(indent+4)  <<" "<<"<path>"<<xmlText(sDestinationPath)<<"</path>"<<std::endl;
+    str<<setw(indent+4)  <<" "<<"<matrixname>"<<xmlText(sFileMask)<<"</matrixname>"<<std::endl;
     str<<setw(indent+4)  <<" "<<"<filetype>"<<FileType<<"</filetype>"<<std::endl;
     str<<setw(indent+4)  <<" "<<"<firstindex>"<<nFirstIndex<<"</firstindex>"<<std::endl;
-    str<<setw(indent+4)  <<" "<<"<grayinterval>"<<fGrayInterval[0]<<" "<<fGrayInterval[1]<<"</grayinterval>"<<std::endl;
+    str<<setw(indent+4)  <<" "<<"<grayinterval>"<<number(fGrayInterval[0])<<" "<<number(fGrayInterval[1])<<"</grayinterval>"<<std::endl;
     str<<setw(indent+4)  <<" "<<"<useroi>"<<kipl::strings::bool2string(bUseROI)<<"</useroi>"<<std::endl;
     str<<setw(indent+4)  <<" "<<"<roi>"<<roi[0]<<" "<<roi[1]<<" "<<roi[2]<<" "<<roi[3]<<" "<<"</roi>"<<std::endl;
-    str<<setw(indent+4)  <<" "<<"<voxelsize>"<< fVoxelSize[0] << " "<< fVoxelSize[1] <<" " <<fVoxelSize[2] << " " << "</voxelsize>"<< std::endl;
+    str<<setw(indent+4)  <<" "<<"<voxelsize>"<<number(fVoxelSize[0])<<" "<<number(fVoxelSize[1])<<" "<<number(fVoxelSize[2])<<" "<< "</voxelsize>"<< std::endl;
 //    str<<setw(indent+4)  <<" "<<"<usevoi>"<<kipl::strings::bool2string(bUseVOI)<<"</usevoi>"<< std::endl;
     str<<setw(indent+4)  <<" "<<"<voi>"<< voi[0]<<" "<<voi[1] << " " << voi[2] << " " << voi[3] << " " << voi[4] <<" " << voi[5] << "</voi>" << std::endl;
 	str<<setw(indent)  <<" "<<"</matrix>"<<std::endl;

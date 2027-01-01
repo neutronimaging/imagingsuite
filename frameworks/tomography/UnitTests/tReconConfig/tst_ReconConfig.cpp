@@ -659,7 +659,7 @@ TEST(ReconConfigTests, testXMLRoundTrip)
     info.beamgeometry       = ReconConfig::cProjections::BeamGeometry_Cone;
     info.fResolution        = {0.123f,0.234f};
     info.fBinning           = 2.0f;
-    info.nMargin            = 2UL; // the default value: the margin is written but not read
+    info.nMargin            = 7UL;
     info.nFirstIndex        = 11UL;
     info.nLastIndex         = 222UL;
     info.nProjectionStep    = 3UL;
@@ -671,7 +671,7 @@ TEST(ReconConfigTests, testXMLRoundTrip)
     info.scantype           = ReconConfig::cProjections::GoldenSectionScan;
     info.nGoldenStartIdx    = 4UL;
     info.imagetype          = ReconConfig::cProjections::ImageType_Proj_RepeatSinogram;
-    info.fCenter            = 1023.45f; // the file has 6 digits
+    info.fCenter            = 1023.456f;
     info.fSOD               = 123.0f;
     info.fSDD               = 456.0f;
     info.fpPoint            = {512.5f,513.5f};
@@ -734,12 +734,52 @@ TEST(ReconConfigTests, testXMLRoundTrip)
     {
         ASSERT_TRUE(static_cast<bool>(std::getline(actual,actualLine))) << expectedLine;
         EXPECT_EQ(actualLine,expectedLine);
-        if (expectedLine.find("<margin>")==std::string::npos)
-            EXPECT_EQ(defaultLines.count(trim(expectedLine)),0UL) << "not tested, it has the default value: " << expectedLine;
+        EXPECT_EQ(defaultLines.count(trim(expectedLine)),0UL) << "not tested, it has the default value: " << expectedLine;
     }
     EXPECT_FALSE(static_cast<bool>(std::getline(actual,actualLine))) << actualLine;
 
+    // The file has enough digits
     EXPECT_EQ(result.ProjectionInfo.fCenter,info.fCenter);
+}
+
+// Empty texts and texts with characters that have a meaning in XML
+TEST(ReconConfigTests, testXMLTexts)
+{
+    for (const std::string text : {"","/data/lead & steel/d<5 mm_####.tif"})
+    {
+        ReconConfig config("");
+        for (auto value : {&config.ProjectionInfo.sPath,&config.ProjectionInfo.sFileMask,&config.ProjectionInfo.sReferencePath,
+                           &config.ProjectionInfo.sOBFileMask,&config.ProjectionInfo.sDCFileMask,
+                           &config.MatrixInfo.sDestinationPath,&config.MatrixInfo.sFileMask})
+            *value = text;
+        const auto result = writeAndRead(config,"testXMLTexts.xml");
+        EXPECT_EQ(result.ProjectionInfo.sPath,text);
+        EXPECT_EQ(result.ProjectionInfo.sFileMask,text);
+        EXPECT_EQ(result.ProjectionInfo.sReferencePath,text);
+        EXPECT_EQ(result.ProjectionInfo.sOBFileMask,text);
+        EXPECT_EQ(result.ProjectionInfo.sDCFileMask,text);
+        EXPECT_EQ(result.MatrixInfo.sDestinationPath,text);
+        EXPECT_EQ(result.MatrixInfo.sFileMask,text);
+    }
+}
+
+// Numbers are read back exactly, and numbers with few digits are written with few digits
+TEST(ReconConfigTests, testXMLNumbers)
+{
+    for (float value : {0.1f,1023.456f,-0.0123456789f,1.0f/3.0f,2047.9999f,1.0e-7f})
+    {
+        ReconConfig config("");
+        config.ProjectionInfo.fCenter     = value;
+        config.ProjectionInfo.fResolution = {value,2.0f*value};
+        config.MatrixInfo.fGrayInterval   = {value,3.0f*value};
+        const auto result = writeAndRead(config,"testXMLNumbers.xml");
+        EXPECT_EQ(result.ProjectionInfo.fCenter,value);
+        EXPECT_EQ(result.ProjectionInfo.fResolution,config.ProjectionInfo.fResolution);
+        EXPECT_EQ(result.MatrixInfo.fGrayInterval,config.MatrixInfo.fGrayInterval);
+    }
+    ReconConfig config("");
+    config.ProjectionInfo.fCenter = 0.1f;
+    EXPECT_NE(config.WriteXML().find("<center>0.1</center>"),std::string::npos);
 }
 
 TEST(ReconConfigTests, testXMLWrongFiles)

@@ -22,7 +22,7 @@ ctest -j 8                                              # all tests, each in its
 ## tReconConfig
 - Tests for the CLI arguments are implemented
 - Default constructor, Copy constructor and assignment
-- Configuration file: all settings written and read back, wrong files
+- Configuration file: all settings, empty texts, special characters and numbers written and read back, wrong files
 
 ## tReconEngine
 - Complete reconstructions with `ReconFactory` and `ReconEngine` from projection files, modules loaded from their libraries

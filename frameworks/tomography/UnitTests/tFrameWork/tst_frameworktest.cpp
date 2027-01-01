@@ -1193,7 +1193,112 @@ TEST_F(FrameWorkTest, testBuildFileList_SequenceSkipProjections)
     
 }
 
+// Only the projections in the list are left out. Skip: the other projections keep their angles (bad projections).
+// Drop: the following projections take the angles (retakes).
 TEST_F(FrameWorkTest, testBuildFileList_skipGolden)
 {
+    ReconConfig config("");
+    config.ProjectionInfo.sFileMask   = "test_####.fits";
+    config.ProjectionInfo.nFirstIndex = 0UL;
+    config.ProjectionInfo.nLastIndex  = 20UL;
+    config.ProjectionInfo.fScanArc    = {0.0f,180.0f};
+    config.ProjectionInfo.scantype    = ReconConfig::cProjections::GoldenSectionScan;
+    config.ProjectionInfo.nlSkipList  = {5UL,9UL};
 
+    const auto angles = goldenAngles(21,0,180.0f);
+    for (auto mode : {ReconConfig::cProjections::SkipMode_None, ReconConfig::cProjections::SkipMode_Skip, ReconConfig::cProjections::SkipMode_Drop})
+    {
+        config.ProjectionInfo.skipListMode = mode;
+        std::map<float,ProjectionInfo> projectionList;
+        BuildFileList(config,projectionList);
+        std::map<std::string,float> files;
+        for (const auto &item : projectionList)
+            files[item.second.name] = item.second.angle;
+
+        EXPECT_EQ(files.size(),mode==ReconConfig::cProjections::SkipMode_None ? 21UL : 19UL) << enum2string(mode);
+
+        size_t dropped = 0UL;
+        for (size_t i=0; i<=20UL; ++i)
+        {
+            std::ostringstream name;
+            name<<"test_"<<std::setfill('0')<<std::setw(4)<<i<<".fits";
+            const std::string label = enum2string(mode)+", "+name.str();
+            if (mode!=ReconConfig::cProjections::SkipMode_None && config.ProjectionInfo.nlSkipList.count(i)!=0UL)
+            {
+                EXPECT_EQ(files.count(name.str()),0UL) << label;
+                dropped += mode==ReconConfig::cProjections::SkipMode_Drop ? 1UL : 0UL;
+                continue;
+            }
+            EXPECT_EQ(files.count(name.str()),1UL) << label;
+            if (files.count(name.str())!=0UL)
+                EXPECT_NEAR(files[name.str()],angles[i-dropped],1.0e-3f) << label;
+        }
+    }
+}
+
+// The list can have numbers that are not used, and the first and last projections of the scan
+TEST_F(FrameWorkTest, testBuildFileList_skipListLimits)
+{
+    ReconConfig config("");
+    auto &info = config.ProjectionInfo;
+    info.sFileMask   = "test_####.fits";
+    info.nFirstIndex = 10UL;
+    info.nLastIndex  = 30UL;
+    info.fScanArc    = {0.0f,180.0f};
+
+    auto files = [&config]()
+    {
+        std::map<float,ProjectionInfo> projectionList;
+        BuildFileList(config,projectionList);
+        std::map<std::string,float> result;
+        for (const auto &item : projectionList)
+            result[item.second.name] = item.second.angle;
+        return result;
+    };
+
+    // All projections: a list that is left from earlier has no effect
+    for (auto scan : {ReconConfig::cProjections::SequentialScan,ReconConfig::cProjections::GoldenSectionScan,ReconConfig::cProjections::InvGoldenSectionScan})
+    {
+        info.scantype     = scan;
+        info.skipListMode = ReconConfig::cProjections::SkipMode_None;
+        info.nlSkipList   = {};
+        const auto all = files();
+        info.nlSkipList   = {12UL,13UL,30UL};
+        EXPECT_EQ(files(),all) << enum2string(scan);
+
+        // Neighbors, the first and the last projection
+        info.nlSkipList = {10UL,12UL,13UL,30UL};
+        for (auto mode : {ReconConfig::cProjections::SkipMode_Skip,ReconConfig::cProjections::SkipMode_Drop})
+        {
+            info.skipListMode = mode;
+            const auto some = files();
+            EXPECT_EQ(some.size(),17UL) << enum2string(scan) << ", " << enum2string(mode);
+            EXPECT_EQ(some.begin()->first,"test_0011.fits");
+            EXPECT_EQ(some.rbegin()->first,"test_0029.fits");
+        }
+
+        // No projection left
+        info.nlSkipList.clear();
+        for (size_t i=10UL; i<=30UL; ++i)
+            info.nlSkipList.insert(i);
+        EXPECT_THROW(files(),ReconException) << enum2string(scan);
+    }
+
+    // Sequential scan with retakes: the angles of the scan do not depend on numbers outside the scan
+    info.scantype     = ReconConfig::cProjections::SequentialScan;
+    info.skipListMode = ReconConfig::cProjections::SkipMode_Drop;
+    info.nlSkipList   = {12UL};
+    const auto expected = files();
+    EXPECT_NEAR(expected.at("test_0030.fits"),180.0f,1.0e-3f);
+    info.nlSkipList   = {3UL,12UL,40UL};
+    EXPECT_EQ(files(),expected);
+
+    // Golden ratio: retakes before the first projection move the angles by their number
+    info.scantype    = ReconConfig::cProjections::GoldenSectionScan;
+    info.nlSkipList  = {3UL,4UL};
+    const auto angles = goldenAngles(21,8,180.0f);
+    const auto moved  = files();
+    EXPECT_EQ(moved.size(),21UL);
+    EXPECT_NEAR(moved.at("test_0010.fits"),angles[0],1.0e-3f);
+    EXPECT_NEAR(moved.at("test_0030.fits"),angles[20],2.0e-3f);
 }
