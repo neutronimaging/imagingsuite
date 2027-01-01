@@ -1,7 +1,13 @@
 # Release history
 Releases 4.1 to 4.5.1 are described on https://github.com/neutronimaging/imagingsuite/releases.
 
-## Next release
+## Release note MuhRec 4.7.0 - January 2027
+This release corrects the back-projectors for parallel beam and the center of rotation. **The results change:** gray values
+with parallel beam are higher, and centers from the center dialog are 0.5 pixels lower. Repeat reconstructions made with
+- parallel beam and tilt correction,
+- `MultiProjBP` (not the default) with a number of slices in a block that is not a multiple of 4, see 9 below,
+- ISSfilter with automatic scaling on Linux or Windows, see 5 below.
+
 ### Changed gray values
 **Reconstructions with parallel beam have higher gray values than before, about 6.7 % with the default settings.** The
 back-projectors `MultiProjBPparallel`, `MultiProjBP` and `NNMultiProjBP` did not use the last projection of each full buffer
@@ -14,7 +20,8 @@ after this change without taking this into account. Cone beam reconstructions (F
 to 4.6.1). The correction was only right in the first few slices of each block. In the other slices the axis was moved
 by up to twice the correct distance and jumped at each pixel, which blurs the slices. With `NNMultiProjBP` the
 correction was the same for all slices of a block. Now every slice has its own position of the axis, and the result does
-not depend on the size of the blocks. The angle from the center dialog with the method "Least square" has the right sign
+not depend on the size of the blocks. Back-projection with tilt correction takes longer than before (measured on a Mac with the
+default back-projector: 1.2 to 1.8 times). The angle from the center dialog with the method "Least square" has the right sign
 and does not have to be changed (but see 7 below if it was set by hand). Cone beam reconstructions (FDK) have their own
 tilt correction, which was not changed.
 
@@ -22,8 +29,8 @@ tilt correction, which was not changed.
 **The center dialog gives centers that are 0.5 pixels lower than before with the method "Least square".** The old value was
 0.5 pixels too high for all back-projectors, parallel and cone beam. The method "Correlation" gave the mirrored center and an
 angle with the wrong sign; both are right now. Stored configurations keep their center: find it again to get the better
-value, or subtract 0.5 if it came from "Least square". If you always corrected the center by hand, do not do it any more.
-The same applies to `TomoCenter` in Python.
+value, or subtract 0.5 if it came from "Least square" and was not changed by hand. If you always corrected the center by
+hand, do not do it any more. The same applies to `TomoCenter` in Python.
 
 ### Fixed issues
 1. MuhRec no longer hangs on a projection without signal (open beam correction with logarithm, all pixels invalid). It
