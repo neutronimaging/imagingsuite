@@ -1,6 +1,6 @@
-#include <QtTest>
-#include <QDebug>
+#include <nicore_test.h>
 
+#include <iostream>
 #include <cmath>
 #include <map>
 #include <memory>
@@ -15,88 +15,58 @@
 #include <NNMultiProjBP.h>
 #include <tomocenter.h>
 
-class TStdBackProjectors : public QObject
-{
-    Q_OBJECT
-
-public:
-    TStdBackProjectors();
-    ~TStdBackProjectors();
-
-private slots:
-    void test_GetModuleList();
-    void test_MultiProjBP_Initialize();
-    void test_MultiProjBPparallel_Initialize();
-    void test_NNMultiProjBP_Initialize();
-    void test_AllProjectionsUsed_data();
-    void test_AllProjectionsUsed();
-    void test_LargeProjectionBuffer();
-    void test_LargeSliceBlock();
-    void test_AnyNumberOfSlices();
-    void test_MultiProjBPparallel_Process_data();
-    void test_MultiProjBPparallel_Process();
-    void test_TiltCorrection_data();
-    void test_TiltCorrection();
-    void test_TiltCorrectionZeroAngle();
-    void test_TiltCorrectionBlocks();
-    void test_CenterEstimator();
-
-};
-
-TStdBackProjectors::TStdBackProjectors()
-{
-
-}
-
-TStdBackProjectors::~TStdBackProjectors()
-{
-
-}
-
-void TStdBackProjectors::test_GetModuleList()
+TEST(TStdBackProjectors, test_GetModuleList)
 {
     std::map<std::string, std::map<std::string, std::string> > modulelist;
     GetModuleList("muhrecbp", reinterpret_cast<void *>(&modulelist));
-    qDebug() << modulelist.size();
+    std::cout << modulelist.size() << std::endl;
 
-    QCOMPARE(modulelist.size(),3UL);
+    NICORE_COMPARE(modulelist.size(), 3UL);
 }
 
-void TStdBackProjectors::test_MultiProjBP_Initialize()
+TEST(TStdBackProjectors, test_MultiProjBP_Initialize)
 {
     MultiProjectionBP bp;
 
 }
 
-void TStdBackProjectors::test_MultiProjBPparallel_Initialize()
+TEST(TStdBackProjectors, test_MultiProjBPparallel_Initialize)
 {
 
 }
 
-void TStdBackProjectors::test_NNMultiProjBP_Initialize()
+TEST(TStdBackProjectors, test_NNMultiProjBP_Initialize)
 {
 
 }
 
-void TStdBackProjectors::test_AllProjectionsUsed_data()
+namespace {
+struct AllProjectionsUsedCase
 {
-    QTest::addColumn<size_t>("bufferSize");
-    QTest::addColumn<size_t>("count");
-    QTest::newRow("one full buffer")                << size_t(16) << size_t(16);
-    QTest::newRow("full buffer and one projection") << size_t(16) << size_t(17);
-    QTest::newRow("two full buffers and a part")    << size_t(16) << size_t(40);
-    QTest::newRow("buffer for one projection")      << size_t(1)  << size_t(3);
-    QTest::newRow("buffer 29, full")                << size_t(29) << size_t(29);
-    QTest::newRow("buffer 29, 100 projections")     << size_t(29) << size_t(100);
-    QTest::newRow("buffer 64, full")                << size_t(64) << size_t(64);
-    QTest::newRow("buffer 64, 100 projections")     << size_t(64) << size_t(100);
+    const char * name;
+    size_t bufferSize;
+    size_t count;
+};
+std::ostream & operator<<(std::ostream &s, const AllProjectionsUsedCase &c) { return s << c.name; }
 }
+
+class TStdBackProjectors_test_AllProjectionsUsed : public ::testing::TestWithParam<AllProjectionsUsedCase> {};
+INSTANTIATE_TEST_SUITE_P(Settings, TStdBackProjectors_test_AllProjectionsUsed, ::testing::Values(
+    AllProjectionsUsedCase{"one_full_buffer", size_t(16), size_t(16)},
+    AllProjectionsUsedCase{"full_buffer_and_one_projection", size_t(16), size_t(17)},
+    AllProjectionsUsedCase{"two_full_buffers_and_a_part", size_t(16), size_t(40)},
+    AllProjectionsUsedCase{"buffer_for_one_projection", size_t(1), size_t(3)},
+    AllProjectionsUsedCase{"buffer_29_full", size_t(29), size_t(29)},
+    AllProjectionsUsedCase{"buffer_29_100_projections", size_t(29), size_t(100)},
+    AllProjectionsUsedCase{"buffer_64_full", size_t(64), size_t(64)},
+    AllProjectionsUsedCase{"buffer_64_100_projections", size_t(64), size_t(100)}),
+    [](const auto &info) { return std::string(info.param.name); });
 
 // Projection i has the value i+1 in all pixels: without filter the centre is the sum of these values.
-void TStdBackProjectors::test_AllProjectionsUsed()
+TEST_P(TStdBackProjectors_test_AllProjectionsUsed, test_AllProjectionsUsed)
 {
-    QFETCH(size_t,bufferSize);
-    QFETCH(size_t,count);
+    const size_t bufferSize = GetParam().bufferSize;
+    const size_t count = GetParam().count;
     const size_t cols = 32UL, slices = 8UL;
 
     ReconConfig config("");
@@ -132,26 +102,33 @@ void TStdBackProjectors::test_AllProjectionsUsed()
         bp->Process(projections,projectionParameters);
 
         const float value = bp->GetSlice(slices/2UL)[cols/2UL*cols+cols/2UL];
-        QVERIFY2(std::fabs(value-expected)<=1.0e-4f*expected,
-                 (bp->Name()+": "+std::to_string(value)+", expected "+std::to_string(expected)).c_str());
+        ASSERT_TRUE(std::fabs(value-expected)<=1.0e-4f*expected) << (bp->Name()+": "+std::to_string(value)+", expected "+std::to_string(expected));
     }
 }
 
-void TStdBackProjectors::test_MultiProjBPparallel_Process_data()
+namespace {
+struct MultiProjBPparallel_ProcessCase
 {
-    QTest::addColumn<bool>("circularMask");
-    QTest::addColumn<int>("threads");
-    QTest::newRow("circular mask, 1 thread")  << true  << 1;
-    QTest::newRow("circular mask, 3 threads") << true  << 3;
-    QTest::newRow("no mask, 1 thread")        << false << 1;
-    QTest::newRow("no mask, 3 threads")       << false << 3;
+    const char * name;
+    bool circularMask;
+    int threads;
+};
+std::ostream & operator<<(std::ostream &s, const MultiProjBPparallel_ProcessCase &c) { return s << c.name; }
 }
 
+class TStdBackProjectors_test_MultiProjBPparallel_Process : public ::testing::TestWithParam<MultiProjBPparallel_ProcessCase> {};
+INSTANTIATE_TEST_SUITE_P(Settings, TStdBackProjectors_test_MultiProjBPparallel_Process, ::testing::Values(
+    MultiProjBPparallel_ProcessCase{"circular_mask_1_thread", true, 1},
+    MultiProjBPparallel_ProcessCase{"circular_mask_3_threads", true, 3},
+    MultiProjBPparallel_ProcessCase{"no_mask_1_thread", false, 1},
+    MultiProjBPparallel_ProcessCase{"no_mask_3_threads", false, 3}),
+    [](const auto &info) { return std::string(info.param.name); });
+
 // The version with threads gives the same slices as the one without, in all rows
-void TStdBackProjectors::test_MultiProjBPparallel_Process()
+TEST_P(TStdBackProjectors_test_MultiProjBPparallel_Process, test_MultiProjBPparallel_Process)
 {
-    QFETCH(bool,circularMask);
-    QFETCH(int,threads);
+    const bool circularMask = GetParam().circularMask;
+    const int threads = GetParam().threads;
     const size_t cols = 64UL, slices = 16UL, count = 20UL;
 
     ReconConfig config("");
@@ -189,10 +166,10 @@ void TStdBackProjectors::test_MultiProjBPparallel_Process()
     {
         const auto expected = serial.GetSlice(z);
         const auto actual   = parallel.GetSlice(z);
-        QCOMPARE(actual.Size(),expected.Size());
-        QVERIFY(expected[cols/2UL*cols+cols/2UL]>0.0f);
+        NICORE_COMPARE(actual.Size(), expected.Size());
+        ASSERT_TRUE(expected[cols/2UL*cols+cols/2UL]>0.0f);
         for (size_t i=0; i<expected.Size(); ++i)
-            QVERIFY2(actual[i]==expected[i],("slice "+std::to_string(z)+", row "+std::to_string(i/cols)+", column "+std::to_string(i%cols)).c_str());
+            ASSERT_TRUE(actual[i]==expected[i]) << ("slice "+std::to_string(z)+", row "+std::to_string(i/cols)+", column "+std::to_string(i%cols));
     }
 }
 
@@ -254,7 +231,7 @@ kipl::base::TImage<float,3> tiltTestProjections(size_t count)
 }
 
 // A buffer for more than 1024 projections gives the same result as a small one
-void TStdBackProjectors::test_LargeProjectionBuffer()
+TEST(TStdBackProjectors, test_LargeProjectionBuffer)
 {
     const size_t cols = 32UL, slices = 8UL, count = 1100UL;
     kipl::base::TImage<float,3> projections({cols,slices,count});
@@ -275,15 +252,15 @@ void TStdBackProjectors::test_LargeProjectionBuffer()
         for (size_t z=0; z<slices; ++z)
         {
             const auto expected = small[k]->GetSlice(z), actual = large[k]->GetSlice(z);
-            QVERIFY(expected[cols/2UL*cols+cols/2UL]>0.0f);
+            ASSERT_TRUE(expected[cols/2UL*cols+cols/2UL]>0.0f);
             for (size_t i=0; i<expected.Size(); ++i)
-                QVERIFY2(actual[i]==expected[i],(large[k]->Name()+", slice "+std::to_string(z)+", pixel "+std::to_string(i)).c_str());
+                ASSERT_TRUE(actual[i]==expected[i]) << (large[k]->Name()+", slice "+std::to_string(z)+", pixel "+std::to_string(i));
         }
     }
 }
 
 // A block with more than 8192 slices gives the same result as smaller blocks
-void TStdBackProjectors::test_LargeSliceBlock()
+TEST(TStdBackProjectors, test_LargeSliceBlock)
 {
     const size_t cols = 16UL, slices = 8300UL, count = 5UL;
     kipl::base::TImage<float,3> projections({cols,slices,count});
@@ -308,16 +285,16 @@ void TStdBackProjectors::test_LargeSliceBlock()
             for (size_t z=first; z<blocks[block]; ++z)
             {
                 const auto expected = small[k]->GetSlice(z-first), actual = large[k]->GetSlice(z);
-                QVERIFY(expected[cols/2UL*cols+cols/2UL]>0.0f);
+                ASSERT_TRUE(expected[cols/2UL*cols+cols/2UL]>0.0f);
                 for (size_t i=0; i<expected.Size(); ++i)
-                    QVERIFY2(actual[i]==expected[i],(large[k]->Name()+", slice "+std::to_string(z)+", pixel "+std::to_string(i)).c_str());
+                    ASSERT_TRUE(actual[i]==expected[i]) << (large[k]->Name()+", slice "+std::to_string(z)+", pixel "+std::to_string(i));
             }
         }
     }
 }
 
 // The slices do not depend on the number of slices in the block. The last slices beyond a multiple of 4 are not computed.
-void TStdBackProjectors::test_AnyNumberOfSlices()
+TEST(TStdBackProjectors, test_AnyNumberOfSlices)
 {
     const size_t cols = 32UL, slices = 36UL, count = 20UL;
     kipl::base::TImage<float,3> projections({cols,slices,count});
@@ -343,32 +320,40 @@ void TStdBackProjectors::test_AnyNumberOfSlices()
             for (size_t z=0; z<n/4UL*4UL; ++z)
             {
                 const auto actual = bp->GetSlice(z);
-                QVERIFY(expected[z][cols/2UL*cols+cols/2UL]>0.0f);
+                ASSERT_TRUE(expected[z][cols/2UL*cols+cols/2UL]>0.0f);
                 for (size_t i=0; i<actual.Size(); ++i)
-                    QVERIFY2(actual[i]==expected[z][i],(bp->Name()+", "+std::to_string(n)+" slices, slice "+std::to_string(z)
-                                                        +", pixel "+std::to_string(i)).c_str());
+                    ASSERT_TRUE(actual[i]==expected[z][i]) << (bp->Name()+", "+std::to_string(n)+" slices, slice "+std::to_string(z)
+                                                        +", pixel "+std::to_string(i));
             }
         }
     }
 }
 
-void TStdBackProjectors::test_TiltCorrection_data()
+namespace {
+struct TiltCorrectionCase
 {
-    QTest::addColumn<float>("angle");
-    QTest::addColumn<float>("pivot");
-    QTest::addColumn<size_t>("first");
-    QTest::newRow("1 degree")                        <<  1.0f << 48.0f  << size_t(0);
-    QTest::newRow("5 degrees, first row as pivot")   <<  5.0f << 0.0f   << size_t(0);
-    QTest::newRow("-5 degrees, pivot outside")       << -5.0f << 120.0f << size_t(0);
-    QTest::newRow("-5 degrees, block from slice 40") << -5.0f << 48.0f  << size_t(40);
+    const char * name;
+    float angle;
+    float pivot;
+    size_t first;
+};
+std::ostream & operator<<(std::ostream &s, const TiltCorrectionCase &c) { return s << c.name; }
 }
 
+class TStdBackProjectors_test_TiltCorrection : public ::testing::TestWithParam<TiltCorrectionCase> {};
+INSTANTIATE_TEST_SUITE_P(Settings, TStdBackProjectors_test_TiltCorrection, ::testing::Values(
+    TiltCorrectionCase{"1_degree", 1.0f, 48.0f, size_t(0)},
+    TiltCorrectionCase{"5_degrees_first_row_as_pivot", 5.0f, 0.0f, size_t(0)},
+    TiltCorrectionCase{"minus_5_degrees_pivot_outside", -5.0f, 120.0f, size_t(0)},
+    TiltCorrectionCase{"minus_5_degrees_block_from_slice_40", -5.0f, 48.0f, size_t(40)}),
+    [](const auto &info) { return std::string(info.param.name); });
+
 // The gray value of the projection is the column, i.e. the back-projected value is the position on the detector.
-void TStdBackProjectors::test_TiltCorrection()
+TEST_P(TStdBackProjectors_test_TiltCorrection, test_TiltCorrection)
 {
-    QFETCH(float,angle);
-    QFETCH(float,pivot);
-    QFETCH(size_t,first);
+    const float angle = GetParam().angle;
+    const float pivot = GetParam().pivot;
+    const size_t first = GetParam().first;
 
     kipl::base::TImage<float,3> projection({tiltCols,tiltSlices,1UL});
     for (size_t i=0; i<projection.Size(); ++i)
@@ -389,15 +374,15 @@ void TStdBackProjectors::test_TiltCorrection()
                 const double position = axis+static_cast<double>(y+1UL)-0.5*static_cast<double>(tiltCols);
                 const double value    = static_cast<double>(slice[y*tiltCols+tiltCols/2UL]);
                 const bool ok = nearest ? (position-1.001<value) && (value<position+0.001) : std::fabs(value-position)<1.0e-4;
-                QVERIFY2(ok,(bp->Name()+", slice "+std::to_string(z)+", row "+std::to_string(y)+": "+std::to_string(value)
-                             +", expected "+std::to_string(position)).c_str());
+                ASSERT_TRUE(ok) << (bp->Name()+", slice "+std::to_string(z)+", row "+std::to_string(y)+": "+std::to_string(value)
+                             +", expected "+std::to_string(position));
             }
         }
     }
 }
 
 // The correction by 0 degrees gives the same slices as no correction, also at the borders of the projections
-void TStdBackProjectors::test_TiltCorrectionZeroAngle()
+TEST(TStdBackProjectors, test_TiltCorrectionZeroAngle)
 {
     const auto projections = tiltTestProjections(20UL);
     auto corrected = allBackProjectors();
@@ -410,13 +395,13 @@ void TStdBackProjectors::test_TiltCorrectionZeroAngle()
         {
             const auto a = corrected[i]->GetSlice(z), b = plain[i]->GetSlice(z);
             for (size_t p=0; p<b.Size(); ++p)
-                QVERIFY2(a[p]==b[p],(plain[i]->Name()+", slice "+std::to_string(z)+", pixel "+std::to_string(p)).c_str());
+                ASSERT_TRUE(a[p]==b[p]) << (plain[i]->Name()+", slice "+std::to_string(z)+", pixel "+std::to_string(p));
         }
     }
 }
 
 // The same slices for any division into blocks, and with and without threads
-void TStdBackProjectors::test_TiltCorrectionBlocks()
+TEST(TStdBackProjectors, test_TiltCorrectionBlocks)
 {
     const auto projections = tiltTestProjections(20UL);
     const auto config = tiltConfig(true,-3.0f,30.0f);
@@ -440,7 +425,7 @@ void TStdBackProjectors::test_TiltCorrectionBlocks()
             {
                 const auto a = bp->GetSlice(z-first), b = reference.GetSlice(z);
                 for (size_t p=0; p<b.Size(); ++p)
-                    QVERIFY2(a[p]==b[p],(bp->Name()+", slice "+std::to_string(z)+", pixel "+std::to_string(p)).c_str());
+                    ASSERT_TRUE(a[p]==b[p]) << (bp->Name()+", slice "+std::to_string(z)+", pixel "+std::to_string(p));
             }
         }
     }
@@ -448,7 +433,7 @@ void TStdBackProjectors::test_TiltCorrectionBlocks()
 
 // The estimator of MuhRec gives the center and the sign of the angle that the back-projectors need (see test_TiltCorrection).
 // The center needs NICoreLib 4.7.1.
-void TStdBackProjectors::test_CenterEstimator()
+TEST(TStdBackProjectors, test_CenterEstimator)
 {
     const size_t cols = 200UL, rows = 200UL;
     const double tilt = 2.0, pivot = 100.0;
@@ -471,19 +456,7 @@ void TStdBackProjectors::test_CenterEstimator()
         const std::string msg = "method "+std::to_string(method)+", center "+std::to_string(center)+", angle "+std::to_string(angle)
                                 +", pivot "+std::to_string(pivotRow);
         const double axis = 100.0-std::tan(tilt*std::acos(-1.0)/180.0)*(static_cast<double>(pivotRow)-pivot);
-        QVERIFY2(std::fabs(static_cast<double>(center)-axis)<0.2,msg.c_str());
-        QVERIFY2(std::fabs(static_cast<double>(angle)-tilt)<0.1,msg.c_str());
+        ASSERT_TRUE(std::fabs(static_cast<double>(center)-axis)<0.2) << msg;
+        ASSERT_TRUE(std::fabs(static_cast<double>(angle)-tilt)<0.1) << msg;
     }
 }
-
-#ifdef __APPLE__
-    #pragma clang diagnostic push
-    #pragma clang diagnostic ignored "-Wgnu-zero-variadic-macro-arguments"
-    QTEST_APPLESS_MAIN(TStdBackProjectors)
-    #pragma clang diagnostic pop
-#else
-    QTEST_APPLESS_MAIN(TStdBackProjectors)
-#endif
-
-
-#include "tst_StdBackProjectors.moc"

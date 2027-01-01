@@ -14,7 +14,8 @@ class MuhrecRecipe(ConanFile):
     # The core libraries come from the NICoreLib package and the Qt GUI libraries from the NIGUILib package (Cloudsmith,
     # conan-config/remotes.json). gui=False builds without Qt and NIGUILib (Python wheels).
     options = {"gui": [True, False]}
-    default_options = {"*:shared": True, "gui": True}
+    # gtest static: it is only linked into the test programs and must not get into the installers
+    default_options = {"*:shared": True, "gtest/*:shared": False, "gui": True}
 
     def configure(self):
         # Dependency options as in NICoreLib's conanfile.py, so both builds use the same openblas and armadillo
@@ -64,6 +65,8 @@ class MuhrecRecipe(ConanFile):
     def build_requirements(self): # Only used if conanbuild.bat environment is used, such as by "conan build ."
         self.tool_requires("ninja/[1.13.1]")
         self.tool_requires("cmake/[4.1.2]") 
+        if self.options.gui:
+            self.test_requires("gtest/1.17.0") # Unit tests (frameworks/tomography/UnitTests), not built for the wheels
 
     def layout(self):
         if "QTPATH" not in os.environ:
@@ -114,7 +117,7 @@ class MuhrecRecipe(ConanFile):
 
         # Copy dynamic libraries from qt
         qtpath = os.environ["QTPATH"]
-        Qt_dynamic_library_list = ["Qt6PrintSupport", "Qt6Charts", "Qt6OpenGLWidgets", "Qt6OpenGl", "Qt6Test"]
+        Qt_dynamic_library_list = ["Qt6PrintSupport", "Qt6Charts", "Qt6OpenGLWidgets", "Qt6OpenGl"]
         Qt_linux_library_list = ["Qt6Core","Qt6Gui","Qt6Widgets","Qt6DBus","Qt6XcbQpa","icui18n","icudata","icuuc"]
         for library in Qt_dynamic_library_list:
             copy(self, library+".dll", os.path.join(qtpath, "bin"), bin_folder)
@@ -157,7 +160,9 @@ class MuhrecRecipe(ConanFile):
         (THIRD_PARTY.md). See licences/README.md; tools/check_licences.py compares them with the shipped libraries."""
         rmdir(self, folder)
         rows = []
-        for dep in self.dependencies.host.values():
+        for require, dep in self.dependencies.host.items():
+            if require.test: # gtest, only in the test programs
+                continue
             name = dep.ref.name
             licence = dep.license or "see folder"
             if not isinstance(licence, str):
