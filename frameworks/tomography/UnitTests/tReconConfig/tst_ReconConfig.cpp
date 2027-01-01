@@ -626,11 +626,20 @@ TEST(ReconConfigTests, testConfigChanged)
 }
 
 namespace {
+/// The module names in the file are found again only with the path of an installed program
+#if defined(_WIN32)
+const std::string applicationPath = "C:\\MuhRec\\";
+#elif defined(__APPLE__)
+const std::string applicationPath = "/opt/MuhRec/MacOS/";
+#else
+const std::string applicationPath = "/opt/MuhRec/bin/";
+#endif
+
 /// Writes the configuration to a file and reads it back
 ReconConfig writeAndRead(ReconConfig &config, const std::string &fileName)
 {
     std::ofstream(fileName) << config.WriteXML();
-    ReconConfig result("");
+    ReconConfig result(applicationPath);
     result.LoadConfigFile(fileName,"reconstructor");
     std::filesystem::remove(fileName);
     return result;
@@ -640,7 +649,7 @@ ReconConfig writeAndRead(ReconConfig &config, const std::string &fileName)
 // All settings are different from the defaults. They are written to the file and read back.
 TEST(ReconConfigTests, testXMLRoundTrip)
 {
-    ReconConfig config("");
+    ReconConfig config(applicationPath);
     config.UserInformation.sOperator      = "An operator";
     config.UserInformation.sInstrument    = "An instrument";
     config.UserInformation.sProjectNumber = "P12345";
@@ -710,7 +719,7 @@ TEST(ReconConfigTests, testXMLRoundTrip)
     matrix.FileType            = kipl::io::TIFFfloat;
     matrix.fVoxelSize          = {0.1f,0.2f,0.3f};
 
-    ModuleConfig module("","Preprocessors");
+    ModuleConfig module(applicationPath,"Preprocessors");
     module.m_sSharedObject = "StdPreprocModules";
     module.m_sModule       = "FullLogNorm";
     module.m_bActive       = false;
@@ -787,12 +796,15 @@ TEST(ReconConfigTests, testXMLWrongFiles)
     ReconConfig config("");
     EXPECT_THROW(config.LoadConfigFile("testXMLNoSuchFile.xml","reconstructor"),ModuleException);
 
-    const std::string fileName = "testXMLWrongFiles.xml";
-    std::ofstream(fileName) << "<kiptool>\n</kiptool>\n";
-    EXPECT_THROW(config.LoadConfigFile(fileName,"reconstructor"),ModuleException);
+    const std::string otherProgram = "testXMLWrongFiles_program.xml", halfFile = "testXMLWrongFiles_half.xml";
+    const std::string complete     = config.WriteXML();
+    std::ofstream(otherProgram) << "<kiptool>\n</kiptool>\n";
+    std::ofstream(halfFile)     << complete.substr(0UL,complete.size()/2UL);
+    EXPECT_THROW(config.LoadConfigFile(otherProgram,"reconstructor"),ModuleException);
+    EXPECT_THROW(config.LoadConfigFile(halfFile,"reconstructor"),std::exception);
 
-    const std::string complete = config.WriteXML();
-    std::ofstream(fileName) << complete.substr(0UL,complete.size()/2UL);
-    EXPECT_THROW(config.LoadConfigFile(fileName,"reconstructor"),std::exception);
-    std::filesystem::remove(fileName);
+    // NICoreLib up to 4.8.0 does not close the files after an exception, Windows does not delete open files
+    std::error_code ignored;
+    std::filesystem::remove(otherProgram,ignored);
+    std::filesystem::remove(halfFile,ignored);
 }
