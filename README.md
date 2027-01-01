@@ -33,7 +33,8 @@ conan build . --profile:all profiles/<profile> --build=missing
 ```
 
 NIGUILib needs the Qt version it was built with (6.10.3); CMake stops with another one. `testQtAddons` and the GUI demo
-programs are in NIGUILib, the unit tests of the core libraries in NICoreLib.
+programs are in NIGUILib, the unit tests of the core libraries in NICoreLib. The tests of the tomography framework are here
+([UnitTests.md](frameworks/tomography/UnitTests/UnitTests.md)).
 
 The option `-o "&:gui=False"` builds without Qt and NIGUILib, as for the Python wheels.
 

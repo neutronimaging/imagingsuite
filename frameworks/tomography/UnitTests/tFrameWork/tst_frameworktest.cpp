@@ -1,7 +1,6 @@
-#include <QString>
-#include <QTextStream>
-#include <QtTest>
+#include <nicore_test.h>
 
+#include <iostream>
 #include <thread>
 #include <chrono>
 
@@ -17,32 +16,13 @@
 #include <processtiminglogger.h>
 
 
-class FrameWorkTest : public QObject
+class FrameWorkTest : public ::testing::Test
 {
-    
-    Q_OBJECT
-
-public:
+protected:
     FrameWorkTest();
     std::vector<float> goldenAngles(int n, int start, float arc);
     std::vector<float> invGoldenAngles(int n, int start, float arc);
 
-private slots:
-    void testProjectionReader();
-    void testBuildFileList_GeneratedSequence();
-    void testBuildFileList_GeneratedGolden();
-    void testBuildFileList_GeneratedGolden_offset();
-    void testBuildFileList_GeneratedGolden_delay();
-    void testBuildFileList_GeneratedInvGolden();
-    void testBuildFileList_GeneratedInvGolden_delay();
-    void testBuildFileList();
-    void testBuildFileList_SequenceDropProjections();
-    void testBuildFileList_SequenceSkipProjections();
-    void testBuildFileList_skipGolden();
-    void testProcessTimingLogger();
-
-
-private:
     kipl::base::TImage<unsigned short,2> m_img;
     kipl::base::TImage<float,2> m_fimg;
 };
@@ -58,9 +38,6 @@ FrameWorkTest::FrameWorkTest()
         m_img[i]  = static_cast<int>(i);
         m_fimg[i] = static_cast<float>(i);
     }
-
-    kipl::io::WriteFITS(m_img,"proj_0001.fits");
-    kipl::io::WriteTIFF(m_img,"proj_0002.tif");
 }
 
 std::vector<float> FrameWorkTest::goldenAngles(int n, int start, float arc)
@@ -86,36 +63,39 @@ std::vector<float> FrameWorkTest::invGoldenAngles(int n, int start, float arc)
 }
 
 
-void FrameWorkTest::testProjectionReader()
+TEST_F(FrameWorkTest, testProjectionReader)
 {
-    QString msg;
+    std::ostringstream msg;
     ProjectionReader reader;
     std::vector<size_t> dims;
     kipl::base::TImage<float,2> res_tiff;
     kipl::base::TImage<float,2> res_fits;
     kipl::base::TImage<float,2> ref;
 
+    kipl::io::WriteFITS(m_img,"proj_0001.fits");
+    kipl::io::WriteTIFF(m_img,"proj_0002.tif");
+
     // ----------------------------------------
     // Basic read
     {
         dims=reader.GetImageSize("proj_0001.fits",1.0f);
-        QVERIFY2(dims[0]==m_img.Size(0), "Reading fits size 0 error");
-        QVERIFY2(dims[1]==m_img.Size(1), "Reading fits size 1 error");
+        ASSERT_TRUE(dims[0]==m_img.Size(0)) << "Reading fits size 0 error";
+        ASSERT_TRUE(dims[1]==m_img.Size(1)) << "Reading fits size 1 error";
 
         dims=reader.GetImageSize("proj_0002.tif",1.0f);
-        QVERIFY2(dims[0]==m_img.Size(0), "Reading tiff size 0 error");
-        QVERIFY2(dims[1]==m_img.Size(1), "Reading tiff size 1 error");
+        ASSERT_TRUE(dims[0]==m_img.Size(0)) << "Reading tiff size 0 error";
+        ASSERT_TRUE(dims[1]==m_img.Size(1)) << "Reading tiff size 1 error";
 
         // Basic read fits
         res_fits=reader.Read("proj_0001.fits");
         for (size_t i=0; i<m_img.Size(); i++) {
-            QVERIFY2(res_fits[i]==m_fimg[i],"Data error in while reading");
+            ASSERT_TRUE(res_fits[i]==m_fimg[i]) << "Data error in while reading";
         }
 
         // Basic read tiff
         res_tiff=reader.Read("proj_0002.tif");
         for (size_t i=0; i<m_img.Size(); i++) {
-            QVERIFY2(res_tiff[i]==m_fimg[i],"Data error in while reading");
+            ASSERT_TRUE(res_tiff[i]==m_fimg[i]) << "Data error in while reading";
         }
     }
     // ----------------------------------------
@@ -132,26 +112,25 @@ void FrameWorkTest::testProjectionReader()
         // Cropped fits
         res_fits=reader.Read("proj_0001.fits",kipl::base::ImageFlipNone,kipl::base::ImageRotateNone,1.0f,crop);
 
-        QVERIFY2(res_fits.Size(0)==crop_ref.Size(0),"Size mismatch for fits reading with crop");
-        QVERIFY2(res_fits.Size(1)==crop_ref.Size(1),"Size mismatch for fits reading with crop");
+        ASSERT_TRUE(res_fits.Size(0)==crop_ref.Size(0)) << "Size mismatch for fits reading with crop";
+        ASSERT_TRUE(res_fits.Size(1)==crop_ref.Size(1)) << "Size mismatch for fits reading with crop";
 
         for (size_t i=0; i<res_fits.Size(); ++i) {
 
-            QTextStream(&msg) << "position "<<i<<": read="<<res_fits[i]<<", ref="<<crop_ref[i];
-            QVERIFY2(res_fits[i]==crop_ref[i],msg.toStdString().c_str());
+            msg.str(""); msg<< "position "<<i<<": read="<<res_fits[i]<<", ref="<<crop_ref[i];
+            ASSERT_TRUE(res_fits[i]==crop_ref[i]) << msg.str();
         }
 
         // Cropped tiff
         res_tiff=reader.Read("proj_0002.tif",kipl::base::ImageFlipNone,kipl::base::ImageRotateNone,1.0f,crop);
 
-        QVERIFY2(res_tiff.Size(0)==crop_ref.Size(0),"Size mismatch for fits reading with crop");
-        QVERIFY2(res_tiff.Size(1)==crop_ref.Size(1),"Size mismatch for fits reading with crop");
+        ASSERT_TRUE(res_tiff.Size(0)==crop_ref.Size(0)) << "Size mismatch for fits reading with crop";
+        ASSERT_TRUE(res_tiff.Size(1)==crop_ref.Size(1)) << "Size mismatch for fits reading with crop";
 
         for (size_t i=0; i<res_tiff.Size(); ++i)
         {
-            QTextStream(&msg) << "position "<<i<<": read="<<res_tiff[i]<<", ref="<<crop_ref[i];
-            QVERIFY2(res_tiff[i]==crop_ref[i]
-                     ,msg.toStdString().c_str());
+            msg.str(""); msg<< "position "<<i<<": read="<<res_tiff[i]<<", ref="<<crop_ref[i];
+            ASSERT_TRUE(res_tiff[i]==crop_ref[i]) << msg.str();
         }
     }
 
@@ -167,37 +146,37 @@ void FrameWorkTest::testProjectionReader()
         res_fits=reader.Read("proj_0001.fits",kipl::base::ImageFlipHorizontal,kipl::base::ImageRotateNone,1.0f,{});
         rot_ref=rot.MirrorHorizontal(m_fimg);
 
-        QVERIFY2(res_fits.Size(0)==rot_ref.Size(0),"Size mismatch for fits reading with horizontal");
-        QVERIFY2(res_fits.Size(1)==rot_ref.Size(1),"Size mismatch for fits reading with horizontal");
+        ASSERT_TRUE(res_fits.Size(0)==rot_ref.Size(0)) << "Size mismatch for fits reading with horizontal";
+        ASSERT_TRUE(res_fits.Size(1)==rot_ref.Size(1)) << "Size mismatch for fits reading with horizontal";
 
         for (size_t i=0; i<res_fits.Size(); ++i)
         {
-            QTextStream(&msg) << "position "<<i<<": read="<<res_fits[i]<<", ref="<<rot_ref[i];
-            QVERIFY2(res_fits[i]==rot_ref[i],msg.toStdString().c_str());
+            msg.str(""); msg<< "position "<<i<<": read="<<res_fits[i]<<", ref="<<rot_ref[i];
+            ASSERT_TRUE(res_fits[i]==rot_ref[i]) << msg.str();
         }
 
         res_fits=reader.Read("proj_0001.fits",kipl::base::ImageFlipVertical,kipl::base::ImageRotateNone,1.0f,{});
         rot_ref=rot.MirrorVertical(m_fimg);
 
-        QVERIFY2(res_fits.Size(0)==rot_ref.Size(0),"Size mismatch for fits reading with vertical");
-        QVERIFY2(res_fits.Size(1)==rot_ref.Size(1),"Size mismatch for fits reading with vertical");
+        ASSERT_TRUE(res_fits.Size(0)==rot_ref.Size(0)) << "Size mismatch for fits reading with vertical";
+        ASSERT_TRUE(res_fits.Size(1)==rot_ref.Size(1)) << "Size mismatch for fits reading with vertical";
 
         for (size_t i=0; i<res_fits.Size(); ++i)
         {
-            QTextStream(&msg) << "position "<<i<<": read="<<res_fits[i]<<", ref="<<rot_ref[i];
-            QVERIFY2(res_fits[i]==rot_ref[i],msg.toStdString().c_str());
+            msg.str(""); msg<< "position "<<i<<": read="<<res_fits[i]<<", ref="<<rot_ref[i];
+            ASSERT_TRUE(res_fits[i]==rot_ref[i]) << msg.str();
         }
 
         res_fits=reader.Read("proj_0001.fits",kipl::base::ImageFlipHorizontalVertical,kipl::base::ImageRotateNone,1.0f,{});
         rot_ref=rot.MirrorHorizontal(m_fimg);
         rot_ref=rot.MirrorVertical(rot_ref);
-        QVERIFY2(res_fits.Size(0)==rot_ref.Size(0),"Size mismatch for fits reading with horvert");
-        QVERIFY2(res_fits.Size(1)==rot_ref.Size(1),"Size mismatch for fits reading with horvert");
+        ASSERT_TRUE(res_fits.Size(0)==rot_ref.Size(0)) << "Size mismatch for fits reading with horvert";
+        ASSERT_TRUE(res_fits.Size(1)==rot_ref.Size(1)) << "Size mismatch for fits reading with horvert";
 
         for (size_t i=0; i<res_fits.Size(); ++i)
         {
-            QTextStream(&msg) << "position "<<i<<": read="<<res_fits[i]<<", ref="<<rot_ref[i];
-            QVERIFY2(res_fits[i]==rot_ref[i],msg.toStdString().c_str());
+            msg.str(""); msg<< "position "<<i<<": read="<<res_fits[i]<<", ref="<<rot_ref[i];
+            ASSERT_TRUE(res_fits[i]==rot_ref[i]) << msg.str();
         }
     }
 
@@ -209,39 +188,39 @@ void FrameWorkTest::testProjectionReader()
         res_fits=reader.Read("proj_0001.fits",kipl::base::ImageFlipNone,kipl::base::ImageRotate90,1.0f,{});
         rot_ref=rot.Rotate90(m_fimg);
 
-        QVERIFY2(res_fits.Size(0)==rot_ref.Size(0),"Size mismatch for fits reading with rotate 90");
-        QVERIFY2(res_fits.Size(1)==rot_ref.Size(1),"Size mismatch for fits reading with rotate 90");
+        ASSERT_TRUE(res_fits.Size(0)==rot_ref.Size(0)) << "Size mismatch for fits reading with rotate 90";
+        ASSERT_TRUE(res_fits.Size(1)==rot_ref.Size(1)) << "Size mismatch for fits reading with rotate 90";
 
         for (size_t i=0; i<res_fits.Size(); ++i)
         {
-            QTextStream(&msg) << "position "<<i<<": read="<<res_fits[i]<<", ref="<<rot_ref[i];
-            QVERIFY2(res_fits[i]==rot_ref[i],msg.toStdString().c_str());
+            msg.str(""); msg<< "position "<<i<<": read="<<res_fits[i]<<", ref="<<rot_ref[i];
+            ASSERT_TRUE(res_fits[i]==rot_ref[i]) << msg.str();
         }
 
         res_fits=reader.Read("proj_0001.fits",kipl::base::ImageFlipNone,kipl::base::ImageRotate180,1.0f,{});
 
         rot_ref=rot.Rotate180(m_fimg);
 
-        QVERIFY2(res_fits.Size(0)==rot_ref.Size(0),"Size mismatch for fits reading with rotate 180");
-        QVERIFY2(res_fits.Size(1)==rot_ref.Size(1),"Size mismatch for fits reading with rotate 180");
+        ASSERT_TRUE(res_fits.Size(0)==rot_ref.Size(0)) << "Size mismatch for fits reading with rotate 180";
+        ASSERT_TRUE(res_fits.Size(1)==rot_ref.Size(1)) << "Size mismatch for fits reading with rotate 180";
 
         for (size_t i=0; i<res_fits.Size(); ++i)
         {
-            QTextStream(&msg) << "position "<<i<<": read="<<res_fits[i]<<", ref="<<rot_ref[i];
-            QVERIFY2(res_fits[i]==rot_ref[i],msg.toStdString().c_str());
+            msg.str(""); msg<< "position "<<i<<": read="<<res_fits[i]<<", ref="<<rot_ref[i];
+            ASSERT_TRUE(res_fits[i]==rot_ref[i]) << msg.str();
         }
 
         res_fits=reader.Read("proj_0001.fits",kipl::base::ImageFlipNone,kipl::base::ImageRotate270,1.0f,{});
 
         rot_ref=rot.Rotate270(m_fimg);
 
-        QVERIFY2(res_fits.Size(0)==rot_ref.Size(0),"Size mismatch for fits reading with rotate 270");
-        QVERIFY2(res_fits.Size(1)==rot_ref.Size(1),"Size mismatch for fits reading with rotate 270");
+        ASSERT_TRUE(res_fits.Size(0)==rot_ref.Size(0)) << "Size mismatch for fits reading with rotate 270";
+        ASSERT_TRUE(res_fits.Size(1)==rot_ref.Size(1)) << "Size mismatch for fits reading with rotate 270";
 
         for (size_t i=0; i<res_fits.Size(); ++i)
         {
-            QTextStream(&msg) << "position "<<i<<": read="<<res_fits[i]<<", ref="<<rot_ref[i];
-            QVERIFY2(res_fits[i]==rot_ref[i],msg.toStdString().c_str());
+            msg.str(""); msg<< "position "<<i<<": read="<<res_fits[i]<<", ref="<<rot_ref[i];
+            ASSERT_TRUE(res_fits[i]==rot_ref[i]) << msg.str();
         }
     }
 
@@ -256,78 +235,78 @@ void FrameWorkTest::testProjectionReader()
         rot_ref=rot.Rotate90(m_fimg);
         rot_ref=rot.MirrorHorizontal(rot_ref);
 
-        QVERIFY2(res_fits.Size(0)==rot_ref.Size(0),"Size mismatch for fits reading with horizontal r90");
-        QVERIFY2(res_fits.Size(1)==rot_ref.Size(1),"Size mismatch for fits reading with horizontal r90");
+        ASSERT_TRUE(res_fits.Size(0)==rot_ref.Size(0)) << "Size mismatch for fits reading with horizontal r90";
+        ASSERT_TRUE(res_fits.Size(1)==rot_ref.Size(1)) << "Size mismatch for fits reading with horizontal r90";
 
         for (size_t i=0; i<res_fits.Size(); ++i)
         {
-            QTextStream(&msg) << "position "<<i<<": read="<<res_fits[i]<<", ref="<<rot_ref[i];
-            QVERIFY2(res_fits[i]==rot_ref[i],msg.toStdString().c_str());
+            msg.str(""); msg<< "position "<<i<<": read="<<res_fits[i]<<", ref="<<rot_ref[i];
+            ASSERT_TRUE(res_fits[i]==rot_ref[i]) << msg.str();
         }
 
         res_fits=reader.Read("proj_0001.fits",kipl::base::ImageFlipHorizontal,kipl::base::ImageRotate180,1.0f,{});
         rot_ref=rot.MirrorHorizontal(m_fimg);
         rot_ref=rot.Rotate180(rot_ref);
 
-        QVERIFY2(res_fits.Size(0)==rot_ref.Size(0),"Size mismatch for fits reading with horizontal r180");
-        QVERIFY2(res_fits.Size(1)==rot_ref.Size(1),"Size mismatch for fits reading with horizontal r180");
+        ASSERT_TRUE(res_fits.Size(0)==rot_ref.Size(0)) << "Size mismatch for fits reading with horizontal r180";
+        ASSERT_TRUE(res_fits.Size(1)==rot_ref.Size(1)) << "Size mismatch for fits reading with horizontal r180";
 
         for (size_t i=0; i<res_fits.Size(); ++i)
         {
-            QTextStream(&msg) << "position "<<i<<": read="<<res_fits[i]<<", ref="<<rot_ref[i];
-            QVERIFY2(res_fits[i]==rot_ref[i],msg.toStdString().c_str());
+            msg.str(""); msg<< "position "<<i<<": read="<<res_fits[i]<<", ref="<<rot_ref[i];
+            ASSERT_TRUE(res_fits[i]==rot_ref[i]) << msg.str();
         }
 
         res_fits=reader.Read("proj_0001.fits",kipl::base::ImageFlipHorizontal,kipl::base::ImageRotate270,1.0f,{});
         rot_ref=rot.Rotate270(m_fimg);
         rot_ref=rot.MirrorHorizontal(rot_ref);
 
-        QVERIFY2(res_fits.Size(0)==rot_ref.Size(0),"Size mismatch for fits reading with horizontal r270");
-        QVERIFY2(res_fits.Size(1)==rot_ref.Size(1),"Size mismatch for fits reading with horizontal r270");
+        ASSERT_TRUE(res_fits.Size(0)==rot_ref.Size(0)) << "Size mismatch for fits reading with horizontal r270";
+        ASSERT_TRUE(res_fits.Size(1)==rot_ref.Size(1)) << "Size mismatch for fits reading with horizontal r270";
 
         for (size_t i=0; i<res_fits.Size(); ++i)
         {
-            QTextStream(&msg) << "position "<<i<<": read="<<res_fits[i]<<", ref="<<rot_ref[i];
-            QVERIFY2(res_fits[i]==rot_ref[i],msg.toStdString().c_str());
+            msg.str(""); msg<< "position "<<i<<": read="<<res_fits[i]<<", ref="<<rot_ref[i];
+            ASSERT_TRUE(res_fits[i]==rot_ref[i]) << msg.str();
         }
 
         res_fits=reader.Read("proj_0001.fits",kipl::base::ImageFlipVertical,kipl::base::ImageRotate90,1.0f,{});
         rot_ref=rot.Rotate90(m_fimg);
         rot_ref=rot.MirrorVertical(rot_ref);
 
-        QVERIFY2(res_fits.Size(0)==rot_ref.Size(0),"Size mismatch for fits reading with vertical 90");
-        QVERIFY2(res_fits.Size(1)==rot_ref.Size(1),"Size mismatch for fits reading with vertical 90");
+        ASSERT_TRUE(res_fits.Size(0)==rot_ref.Size(0)) << "Size mismatch for fits reading with vertical 90";
+        ASSERT_TRUE(res_fits.Size(1)==rot_ref.Size(1)) << "Size mismatch for fits reading with vertical 90";
 
         for (size_t i=0; i<res_fits.Size(); ++i)
         {
-            QTextStream(&msg) << "position "<<i<<": read="<<res_fits[i]<<", ref="<<rot_ref[i];
-            QVERIFY2(res_fits[i]==rot_ref[i],msg.toStdString().c_str());
+            msg.str(""); msg<< "position "<<i<<": read="<<res_fits[i]<<", ref="<<rot_ref[i];
+            ASSERT_TRUE(res_fits[i]==rot_ref[i]) << msg.str();
         }
 
         res_fits=reader.Read("proj_0001.fits",kipl::base::ImageFlipVertical,kipl::base::ImageRotate180,1.0f,{});
         rot_ref=rot.Rotate180(m_fimg);
         rot_ref=rot.MirrorVertical(rot_ref);
 
-        QVERIFY2(res_fits.Size(0)==rot_ref.Size(0),"Size mismatch for fits reading with vertical 180");
-        QVERIFY2(res_fits.Size(1)==rot_ref.Size(1),"Size mismatch for fits reading with vertical 180");
+        ASSERT_TRUE(res_fits.Size(0)==rot_ref.Size(0)) << "Size mismatch for fits reading with vertical 180";
+        ASSERT_TRUE(res_fits.Size(1)==rot_ref.Size(1)) << "Size mismatch for fits reading with vertical 180";
 
         for (size_t i=0; i<res_fits.Size(); ++i)
         {
-            QTextStream(&msg) << "position "<<i<<": read="<<res_fits[i]<<", ref="<<rot_ref[i];
-            QVERIFY2(res_fits[i]==rot_ref[i],msg.toStdString().c_str());
+            msg.str(""); msg<< "position "<<i<<": read="<<res_fits[i]<<", ref="<<rot_ref[i];
+            ASSERT_TRUE(res_fits[i]==rot_ref[i]) << msg.str();
         }
 
         res_fits=reader.Read("proj_0001.fits",kipl::base::ImageFlipVertical,kipl::base::ImageRotate270,1.0f,{});
         rot_ref=rot.Rotate270(m_fimg);
         rot_ref=rot.MirrorVertical(rot_ref);
 
-        QVERIFY2(res_fits.Size(0)==rot_ref.Size(0),"Size mismatch for fits reading with vertical 270");
-        QVERIFY2(res_fits.Size(1)==rot_ref.Size(1),"Size mismatch for fits reading with vertical 270");
+        ASSERT_TRUE(res_fits.Size(0)==rot_ref.Size(0)) << "Size mismatch for fits reading with vertical 270";
+        ASSERT_TRUE(res_fits.Size(1)==rot_ref.Size(1)) << "Size mismatch for fits reading with vertical 270";
 
         for (size_t i=0; i<res_fits.Size(); ++i)
         {
-            QTextStream(&msg) << "position "<<i<<": read="<<res_fits[i]<<", ref="<<rot_ref[i];
-            QVERIFY2(res_fits[i]==rot_ref[i],msg.toStdString().c_str());
+            msg.str(""); msg<< "position "<<i<<": read="<<res_fits[i]<<", ref="<<rot_ref[i];
+            ASSERT_TRUE(res_fits[i]==rot_ref[i]) << msg.str();
         }
     }
 
@@ -343,17 +322,16 @@ void FrameWorkTest::testProjectionReader()
         rot_ref=rot.MirrorHorizontal(m_fimg);
         crop_ref=cropper.Get(rot_ref,crop,false);
 
-        QTextStream(&msg) << "Size mismatch for fits reading with horizontal w crop read size "<<res_fits.Size(0)<<", "<<res_fits.Size(1)
+        msg.str(""); msg<< "Size mismatch for fits reading with horizontal w crop read size "<<res_fits.Size(0)<<", "<<res_fits.Size(1)
                           <<", ref size ("<<crop_ref.Size(0)<<", "<< crop_ref.Size(1)<<")";
 
-        QVERIFY2(res_fits.Size(0)==crop_ref.Size(0),msg.toStdString().c_str());
-        QVERIFY2(res_fits.Size(1)==crop_ref.Size(1),msg.toStdString().c_str());
-        QVERIFY(res_fits.Size()==crop_ref.Size());
+        ASSERT_TRUE(res_fits.Size(0)==crop_ref.Size(0)) << msg.str();
+        ASSERT_TRUE(res_fits.Size(1)==crop_ref.Size(1)) << msg.str();
+        ASSERT_TRUE(res_fits.Size()==crop_ref.Size());
         for (size_t i=0; i<res_fits.Size(); ++i)
         {
-            msg.clear();
-            QTextStream(&msg) <<"position "<<i<<": read="<<res_fits[i]<<", ref="<<crop_ref[i];
-            QVERIFY2(res_fits[i]==crop_ref[i],msg.toStdString().c_str());
+            msg.str(""); msg<<"position "<<i<<": read="<<res_fits[i]<<", ref="<<crop_ref[i];
+            ASSERT_TRUE(res_fits[i]==crop_ref[i]) << msg.str();
         }
 
         res_fits=reader.Read("proj_0001.fits",kipl::base::ImageFlipVertical,kipl::base::ImageRotateNone,1.0f,crop);
@@ -361,18 +339,16 @@ void FrameWorkTest::testProjectionReader()
         rot_ref=rot.MirrorVertical(m_fimg);
         crop_ref=cropper.Get(rot_ref,crop,false);
 
-        msg.clear();
-        QTextStream(&msg) <<"Size mismatch for fits reading with vertical w crop read size ("<<res_fits.Size(0)<<", "<<res_fits.Size(1)
+        msg.str(""); msg<<"Size mismatch for fits reading with vertical w crop read size ("<<res_fits.Size(0)<<", "<<res_fits.Size(1)
                           <<"), ref size ("<<crop_ref.Size(0)<<", "<< crop_ref.Size(1)<<")";
 
-        QVERIFY2(res_fits.Size(0)==crop_ref.Size(0),msg.toStdString().c_str());
-        QVERIFY2(res_fits.Size(1)==crop_ref.Size(1),msg.toStdString().c_str());
+        ASSERT_TRUE(res_fits.Size(0)==crop_ref.Size(0)) << msg.str();
+        ASSERT_TRUE(res_fits.Size(1)==crop_ref.Size(1)) << msg.str();
 
         for (size_t i=0; i<res_fits.Size(); ++i)
         {
-            msg.clear();
-            QTextStream(&msg) <<"position "<<i<<": read="<<res_fits[i]<<", ref="<<crop_ref[i];
-            QVERIFY2(res_fits[i]==static_cast<float>(crop_ref[i]),msg.toStdString().c_str());
+            msg.str(""); msg<<"position "<<i<<": read="<<res_fits[i]<<", ref="<<crop_ref[i];
+            ASSERT_TRUE(res_fits[i]==static_cast<float>(crop_ref[i])) << msg.str();
         }
 
         res_fits=reader.Read("proj_0001.fits",kipl::base::ImageFlipHorizontalVertical,kipl::base::ImageRotateNone,1.0f,crop);
@@ -382,17 +358,16 @@ void FrameWorkTest::testProjectionReader()
 
         crop_ref=cropper.Get(rot_ref,crop,false);
 
-        msg.clear();
-        QTextStream(&msg) <<"Size mismatch for fits reading with horizontal/vertical w crop read size ("<<res_fits.Size(0)<<", "<<res_fits.Size(1)
+        msg.str(""); msg<<"Size mismatch for fits reading with horizontal/vertical w crop read size ("<<res_fits.Size(0)<<", "<<res_fits.Size(1)
                           <<"), ref size ("<<crop_ref.Size(0)<<", "<< crop_ref.Size(1)<<")";
 
-        QVERIFY2(res_fits.Size(0)==crop_ref.Size(0),msg.toStdString().c_str());
-        QVERIFY2(res_fits.Size(1)==crop_ref.Size(1),msg.toStdString().c_str());
+        ASSERT_TRUE(res_fits.Size(0)==crop_ref.Size(0)) << msg.str();
+        ASSERT_TRUE(res_fits.Size(1)==crop_ref.Size(1)) << msg.str();
 
-        qWarning()<<"The horizontal/vertical test is currently excluded";
+        std::cout<<"The horizontal/vertical test is currently excluded"<<std::endl;
 //        for (size_t i=0; i<res_fits.Size(); ++i) {
 //            msg.sprintf("position %zu: read=%f, ref=%f", i, res_fits[i],crop_ref[i]);
-//            QVERIFY2(res_fits[i]==crop_ref[i],msg.toStdString().c_str());
+//            ASSERT_TRUE(res_fits[i]==crop_ref[i]) << msg.str();
 //        }
     }
 
@@ -409,18 +384,16 @@ void FrameWorkTest::testProjectionReader()
             rot_ref=rot.Rotate90(m_fimg);
             crop_ref=cropper.Get(rot_ref,crop,false);
 
-            msg.clear();
-            QTextStream(&msg) <<"Size mismatch for fits reading with rotate90 w crop read size ("<<res_fits.Size(0)<<", "<<res_fits.Size(1)
+            msg.str(""); msg<<"Size mismatch for fits reading with rotate90 w crop read size ("<<res_fits.Size(0)<<", "<<res_fits.Size(1)
                               <<"), ref size ("<<crop_ref.Size(0)<<", "<< crop_ref.Size(1)<<")";
 
-            QVERIFY2(res_fits.Size(0)==crop_ref.Size(0),msg.toStdString().c_str());
-            QVERIFY2(res_fits.Size(1)==crop_ref.Size(1),msg.toStdString().c_str());
+            ASSERT_TRUE(res_fits.Size(0)==crop_ref.Size(0)) << msg.str();
+            ASSERT_TRUE(res_fits.Size(1)==crop_ref.Size(1)) << msg.str();
 
             for (size_t i=0; i<res_fits.Size(); ++i) {
-                msg.clear();
-                QTextStream(&msg) <<"position "<<i<<": read="<<res_fits[i]<<", ref="<<crop_ref[i];
+                msg.str(""); msg<<"position "<<i<<": read="<<res_fits[i]<<", ref="<<crop_ref[i];
 
-                QVERIFY2(res_fits[i]==crop_ref[i],msg.toStdString().c_str());
+                ASSERT_TRUE(res_fits[i]==crop_ref[i]) << msg.str();
             }
         }
         catch (ReconException &e) {
@@ -434,18 +407,16 @@ void FrameWorkTest::testProjectionReader()
             rot_ref=rot.Rotate180(m_fimg);
             crop_ref=cropper.Get(rot_ref,crop,false);
 
-            msg.clear();
-            QTextStream(&msg) <<"Size mismatch for fits reading with rotate180 w crop read size ("<<res_fits.Size(0)<<", "<<res_fits.Size(1)
+            msg.str(""); msg<<"Size mismatch for fits reading with rotate180 w crop read size ("<<res_fits.Size(0)<<", "<<res_fits.Size(1)
                               <<"), ref size ("<<crop_ref.Size(0)<<", "<< crop_ref.Size(1)<<")";
 
-            QVERIFY2(res_fits.Size(0)==crop_ref.Size(0),msg.toStdString().c_str());
-            QVERIFY2(res_fits.Size(1)==crop_ref.Size(1),msg.toStdString().c_str());
+            ASSERT_TRUE(res_fits.Size(0)==crop_ref.Size(0)) << msg.str();
+            ASSERT_TRUE(res_fits.Size(1)==crop_ref.Size(1)) << msg.str();
 
             for (size_t i=0; i<res_fits.Size(); ++i) {
-                msg.clear();
-                QTextStream(&msg) <<"position "<<i<<": read="<<res_fits[i]<<", ref="<<crop_ref[i];
+                msg.str(""); msg<<"position "<<i<<": read="<<res_fits[i]<<", ref="<<crop_ref[i];
 
-                QVERIFY2(res_fits[i]==static_cast<float>(crop_ref[i]),msg.toStdString().c_str());
+                ASSERT_TRUE(res_fits[i]==static_cast<float>(crop_ref[i])) << msg.str();
             }
         }
         catch (ReconException &e) {
@@ -458,17 +429,15 @@ void FrameWorkTest::testProjectionReader()
             rot_ref=rot.Rotate270(m_fimg);
             crop_ref=cropper.Get(rot_ref,crop,false);
 
-            msg.clear();
-            QTextStream(&msg) <<"Size mismatch for fits reading with rotate270 w crop read size ("<<res_fits.Size(0)<<", "<<res_fits.Size(1)
+            msg.str(""); msg<<"Size mismatch for fits reading with rotate270 w crop read size ("<<res_fits.Size(0)<<", "<<res_fits.Size(1)
                               <<"), ref size ("<<crop_ref.Size(0)<<", "<< crop_ref.Size(1)<<")";
 
-            QVERIFY2(res_fits.Size(0)==crop_ref.Size(0),msg.toStdString().c_str());
-            QVERIFY2(res_fits.Size(1)==crop_ref.Size(1),msg.toStdString().c_str());
+            ASSERT_TRUE(res_fits.Size(0)==crop_ref.Size(0)) << msg.str();
+            ASSERT_TRUE(res_fits.Size(1)==crop_ref.Size(1)) << msg.str();
 
             for (size_t i=0; i<res_fits.Size(); ++i) {
-                msg.clear();
-                QTextStream(&msg) <<"position "<<i<<": read="<<res_fits[i]<<", ref="<<crop_ref[i];
-                QVERIFY2(res_fits[i]==static_cast<float>(crop_ref[i]),msg.toStdString().c_str());
+                msg.str(""); msg<<"position "<<i<<": read="<<res_fits[i]<<", ref="<<crop_ref[i];
+                ASSERT_TRUE(res_fits[i]==static_cast<float>(crop_ref[i])) << msg.str();
             }
         }
         catch (ReconException &e) {
@@ -493,13 +462,12 @@ void FrameWorkTest::testProjectionReader()
             mirror_ref=rot.MirrorHorizontal(rot_ref);
             crop_ref=cropper.Get(mirror_ref,crop,false);
 
-            QVERIFY2(res_fits.Size(0)==crop_ref.Size(0),"Size mismatch for fits reading with horizontal");
-            QVERIFY2(res_fits.Size(1)==crop_ref.Size(1),"Size mismatch for fits reading with horizontal");
+            ASSERT_TRUE(res_fits.Size(0)==crop_ref.Size(0)) << "Size mismatch for fits reading with horizontal";
+            ASSERT_TRUE(res_fits.Size(1)==crop_ref.Size(1)) << "Size mismatch for fits reading with horizontal";
 
             for (size_t i=0; i<res_fits.Size(); ++i) {
-                msg.clear();
-                QTextStream(&msg) <<"position "<<i<<": read="<<res_fits[i]<<", ref="<<crop_ref[i];
-                QVERIFY2(res_fits[i]==static_cast<float>(crop_ref[i]),msg.toStdString().c_str());
+                msg.str(""); msg<<"position "<<i<<": read="<<res_fits[i]<<", ref="<<crop_ref[i];
+                ASSERT_TRUE(res_fits[i]==static_cast<float>(crop_ref[i])) << msg.str();
             }
         }
         catch (ReconException &e) {
@@ -515,14 +483,13 @@ void FrameWorkTest::testProjectionReader()
             mirror_ref=rot.MirrorHorizontal(rot_ref);
             crop_ref=cropper.Get(mirror_ref,crop,false);
 
-            QVERIFY2(res_fits.Size(0)==crop_ref.Size(0),"Size mismatch for fits reading with horizontal");
-            QVERIFY2(res_fits.Size(1)==crop_ref.Size(1),"Size mismatch for fits reading with horizontal");
+            ASSERT_TRUE(res_fits.Size(0)==crop_ref.Size(0)) << "Size mismatch for fits reading with horizontal";
+            ASSERT_TRUE(res_fits.Size(1)==crop_ref.Size(1)) << "Size mismatch for fits reading with horizontal";
 
             for (size_t i=0; i<res_fits.Size(); ++i)
             {
-                msg.clear();
-                QTextStream(&msg) <<"position "<<i<<": read="<<res_fits[i]<<", ref="<<crop_ref[i];
-                QVERIFY2(res_fits[i]==static_cast<float>(crop_ref[i]),msg.toStdString().c_str());
+                msg.str(""); msg<<"position "<<i<<": read="<<res_fits[i]<<", ref="<<crop_ref[i];
+                ASSERT_TRUE(res_fits[i]==static_cast<float>(crop_ref[i])) << msg.str();
             }
         }
         catch (ReconException &e) {
@@ -537,14 +504,13 @@ void FrameWorkTest::testProjectionReader()
             mirror_ref=rot.MirrorHorizontal(rot_ref);
             crop_ref=cropper.Get(mirror_ref,crop,false);
 
-            QVERIFY2(res_fits.Size(0)==crop_ref.Size(0),"Size mismatch for fits reading with horizontal");
-            QVERIFY2(res_fits.Size(1)==crop_ref.Size(1),"Size mismatch for fits reading with horizontal");
+            ASSERT_TRUE(res_fits.Size(0)==crop_ref.Size(0)) << "Size mismatch for fits reading with horizontal";
+            ASSERT_TRUE(res_fits.Size(1)==crop_ref.Size(1)) << "Size mismatch for fits reading with horizontal";
 
             for (size_t i=0; i<res_fits.Size(); ++i)
             {
-                msg.clear();
-                QTextStream(&msg) <<"position "<<i<<": read="<<res_fits[i]<<", ref="<<crop_ref[i];
-                QVERIFY2(res_fits[i]==static_cast<float>(crop_ref[i]),msg.toStdString().c_str());
+                msg.str(""); msg<<"position "<<i<<": read="<<res_fits[i]<<", ref="<<crop_ref[i];
+                ASSERT_TRUE(res_fits[i]==static_cast<float>(crop_ref[i])) << msg.str();
             }
         }
         catch (ReconException &e) {
@@ -559,14 +525,13 @@ void FrameWorkTest::testProjectionReader()
             mirror_ref=rot.MirrorHorizontal(rot_ref);
             crop_ref=cropper.Get(mirror_ref,crop,false);
 
-            QVERIFY2(res_fits.Size(0)==crop_ref.Size(0),"Size mismatch for fits reading with horizontal");
-            QVERIFY2(res_fits.Size(1)==crop_ref.Size(1),"Size mismatch for fits reading with horizontal");
+            ASSERT_TRUE(res_fits.Size(0)==crop_ref.Size(0)) << "Size mismatch for fits reading with horizontal";
+            ASSERT_TRUE(res_fits.Size(1)==crop_ref.Size(1)) << "Size mismatch for fits reading with horizontal";
 
             for (size_t i=0; i<res_fits.Size(); ++i)
             {
-                msg.clear();
-                QTextStream(&msg) <<"position "<<i<<": read="<<res_fits[i]<<", ref="<<crop_ref[i];
-                QVERIFY2(res_fits[i]==static_cast<float>(crop_ref[i]),msg.toStdString().c_str());
+                msg.str(""); msg<<"position "<<i<<": read="<<res_fits[i]<<", ref="<<crop_ref[i];
+                ASSERT_TRUE(res_fits[i]==static_cast<float>(crop_ref[i])) << msg.str();
             }
         }
         catch (ReconException &e)
@@ -582,14 +547,13 @@ void FrameWorkTest::testProjectionReader()
             mirror_ref=rot.MirrorHorizontal(rot_ref);
             crop_ref=cropper.Get(mirror_ref,crop,false);
 
-            QVERIFY2(res_fits.Size(0)==crop_ref.Size(0),"Size mismatch for fits reading with horizontal");
-            QVERIFY2(res_fits.Size(1)==crop_ref.Size(1),"Size mismatch for fits reading with horizontal");
+            ASSERT_TRUE(res_fits.Size(0)==crop_ref.Size(0)) << "Size mismatch for fits reading with horizontal";
+            ASSERT_TRUE(res_fits.Size(1)==crop_ref.Size(1)) << "Size mismatch for fits reading with horizontal";
 
             for (size_t i=0; i<res_fits.Size(); ++i)
             {
-                msg.clear();
-                QTextStream(&msg) <<"position "<<i<<": read="<<res_fits[i]<<", ref="<<crop_ref[i];
-                QVERIFY2(res_fits[i]==static_cast<float>(crop_ref[i]),msg.toStdString().c_str());
+                msg.str(""); msg<<"position "<<i<<": read="<<res_fits[i]<<", ref="<<crop_ref[i];
+                ASSERT_TRUE(res_fits[i]==static_cast<float>(crop_ref[i])) << msg.str();
             }
         }
         catch (ReconException &e) {
@@ -604,14 +568,13 @@ void FrameWorkTest::testProjectionReader()
             mirror_ref=rot.MirrorHorizontal(rot_ref);
             crop_ref=cropper.Get(mirror_ref,crop,false);
 
-            QVERIFY2(res_fits.Size(0)==crop_ref.Size(0),"Size mismatch for fits reading with horizontal");
-            QVERIFY2(res_fits.Size(1)==crop_ref.Size(1),"Size mismatch for fits reading with horizontal");
+            ASSERT_TRUE(res_fits.Size(0)==crop_ref.Size(0)) << "Size mismatch for fits reading with horizontal";
+            ASSERT_TRUE(res_fits.Size(1)==crop_ref.Size(1)) << "Size mismatch for fits reading with horizontal";
 
             for (size_t i=0; i<res_fits.Size(); ++i)
             {
-                msg.clear();
-                QTextStream(&msg) <<"position "<<i<<": read="<<res_fits[i]<<", ref="<<crop_ref[i];
-                QVERIFY2(res_fits[i]==static_cast<float>(crop_ref[i]),msg.toStdString().c_str());
+                msg.str(""); msg<<"position "<<i<<": read="<<res_fits[i]<<", ref="<<crop_ref[i];
+                ASSERT_TRUE(res_fits[i]==static_cast<float>(crop_ref[i])) << msg.str();
             }
         }
         catch (ReconException &e)
@@ -627,14 +590,13 @@ void FrameWorkTest::testProjectionReader()
             mirror_ref=rot.MirrorHorizontal(rot_ref);
             crop_ref=cropper.Get(mirror_ref,crop,false);
 
-            QVERIFY2(res_fits.Size(0)==crop_ref.Size(0),"Size mismatch for fits reading with horizontal");
-            QVERIFY2(res_fits.Size(1)==crop_ref.Size(1),"Size mismatch for fits reading with horizontal");
+            ASSERT_TRUE(res_fits.Size(0)==crop_ref.Size(0)) << "Size mismatch for fits reading with horizontal";
+            ASSERT_TRUE(res_fits.Size(1)==crop_ref.Size(1)) << "Size mismatch for fits reading with horizontal";
 
             for (size_t i=0; i<res_fits.Size(); ++i)
             {
-                msg.clear();
-                QTextStream(&msg) <<"position "<<i<<": read="<<res_fits[i]<<", ref="<<crop_ref[i];
-                QVERIFY2(res_fits[i]==static_cast<float>(crop_ref[i]),msg.toStdString().c_str());
+                msg.str(""); msg<<"position "<<i<<": read="<<res_fits[i]<<", ref="<<crop_ref[i];
+                ASSERT_TRUE(res_fits[i]==static_cast<float>(crop_ref[i])) << msg.str();
             }
         }
         catch (ReconException &e) {
@@ -644,8 +606,7 @@ void FrameWorkTest::testProjectionReader()
 }
 
 
-
-void FrameWorkTest::testBuildFileList_GeneratedSequence()
+TEST_F(FrameWorkTest, testBuildFileList_GeneratedSequence)
 {
     std::ostringstream msg;
 
@@ -660,7 +621,7 @@ void FrameWorkTest::testBuildFileList_GeneratedSequence()
     std::map<float,ProjectionInfo> ProjectionList;
     BuildFileList(config,ProjectionList);
     msg.str(""); msg<<"Expected size "<<config.ProjectionInfo.nLastIndex-config.ProjectionInfo.nFirstIndex+1<<", got "<<ProjectionList.size();
-    QVERIFY2(ProjectionList.size()==config.ProjectionInfo.nLastIndex-config.ProjectionInfo.nFirstIndex+1,msg.str().c_str());
+    ASSERT_TRUE(ProjectionList.size()==config.ProjectionInfo.nLastIndex-config.ProjectionInfo.nFirstIndex+1) << msg.str();
     float sum=0.0f;
     for (auto it=ProjectionList.begin(); it!=ProjectionList.end(); it++) {
         std::cout<<(it->first)<<", "<<(*it).second.name<<", "<<(*it).second.angle<<", "<<(*it).second.weight<<std::endl;
@@ -668,7 +629,7 @@ void FrameWorkTest::testBuildFileList_GeneratedSequence()
     }
 
     msg.str(""); msg<<"Expected 1.0, got "<<sum;
-    QVERIFY2(qFuzzyCompare(sum,1.0f),msg.str().c_str());
+    ASSERT_TRUE(nicore::test::qcompareEqual(sum,1.0f)) << msg.str();
 
 
     // Test odd number
@@ -679,7 +640,7 @@ void FrameWorkTest::testBuildFileList_GeneratedSequence()
 
     BuildFileList(config,ProjectionList);
     msg.str(""); msg<<"Expected size "<<config.ProjectionInfo.nLastIndex-config.ProjectionInfo.nFirstIndex+1<<", got "<<ProjectionList.size();
-    QVERIFY2(ProjectionList.size()==config.ProjectionInfo.nLastIndex-config.ProjectionInfo.nFirstIndex+1,msg.str().c_str());
+    ASSERT_TRUE(ProjectionList.size()==config.ProjectionInfo.nLastIndex-config.ProjectionInfo.nFirstIndex+1) << msg.str();
     sum=0.0f;
     for (auto it=ProjectionList.begin(); it!=ProjectionList.end(); it++) {
         std::cout<<(it->first)<<", "<<(*it).second.name<<", "<<(*it).second.angle<<", "<<(*it).second.weight<<std::endl;
@@ -687,10 +648,10 @@ void FrameWorkTest::testBuildFileList_GeneratedSequence()
     }
 
     msg.str(""); msg<<"Expected 1.0, got "<<sum;
-    QVERIFY2(qFuzzyCompare(sum,1.0f),msg.str().c_str());
+    ASSERT_TRUE(nicore::test::qcompareEqual(sum,1.0f)) << msg.str();
 }
 
-void FrameWorkTest::testBuildFileList_GeneratedGolden()
+TEST_F(FrameWorkTest, testBuildFileList_GeneratedGolden)
 {
     std::ostringstream msg;
     size_t N=10;
@@ -709,7 +670,7 @@ void FrameWorkTest::testBuildFileList_GeneratedGolden()
     BuildFileList(config,ProjectionList);
     N=config.ProjectionInfo.nLastIndex-config.ProjectionInfo.nFirstIndex+1;
     msg.str(""); msg<<"Expected size "<<N<<", got "<<ProjectionList.size();
-    QVERIFY2(ProjectionList.size()==N,msg.str().c_str());
+    ASSERT_TRUE(ProjectionList.size()==N) << msg.str();
     float sum=0.0f;
 
     std::vector<float> gv180={ 0.f       , 111.24611797f,  42.49223595f, 153.73835392f,
@@ -718,24 +679,24 @@ void FrameWorkTest::testBuildFileList_GeneratedGolden()
                             74.9534157f ,   6.19971f, 117.44565165f,  48.69176962f,
                            159.9378876f ,  91.18400557f,  22.43012355f};
 
-    QCOMPARE(ProjectionList.size(),gv180.size());
+    NICORE_COMPARE(ProjectionList.size(), gv180.size());
     std::sort(gv180.begin(),gv180.end());
     auto git=gv180.begin();
 
     for (auto &it: ProjectionList) {
         sum+=it.second.weight;
-        QCOMPARE(it.first,*git);
+        NICORE_COMPARE(it.first, *git);
         ++git;
     }
 
     msg.str(""); msg<<"Expected 1.0, got "<<sum;
-    QVERIFY2(qFuzzyCompare(sum,1.0f),msg.str().c_str());
+    ASSERT_TRUE(nicore::test::qcompareEqual(sum,1.0f)) << msg.str();
 
     config.ProjectionInfo.fScanArc[1]=360.0f;
     BuildFileList(config,ProjectionList);
     N=config.ProjectionInfo.nLastIndex-config.ProjectionInfo.nFirstIndex+1;
     msg.str(""); msg<<"Expected size "<<N<<", got "<<ProjectionList.size();
-    QVERIFY2(ProjectionList.size()==N,msg.str().c_str());
+    ASSERT_TRUE(ProjectionList.size()==N) << msg.str();
     sum=0.0f;
 
     std::vector<float> gv360 = {   0.0f      , 291.2461f  , 222.49222f , 153.73837f ,  84.98446f ,
@@ -743,7 +704,7 @@ void FrameWorkTest::testBuildFileList_GeneratedGolden()
                              32.46121f , 323.70724f , 254.95349f , 186.19952f , 117.44578f ,
                              48.691597f, 339.93784f , 271.18408f , 202.43034f};
 
-    QCOMPARE(ProjectionList.size(),gv360.size());
+    NICORE_COMPARE(ProjectionList.size(), gv360.size());
     std::sort(gv360.begin(),gv360.end());
 
     git = gv360.begin();
@@ -751,12 +712,12 @@ void FrameWorkTest::testBuildFileList_GeneratedGolden()
     for (auto &it: ProjectionList)
     {
         sum+=it.second.weight;
-        QCOMPARE(it.first,*git);
+        NICORE_COMPARE(it.first, *git);
         ++git;
     }
 
     msg.str(""); msg<<"Expected 1.0, got "<<sum;
-    QVERIFY2(qFuzzyCompare(sum,1.0f),msg.str().c_str());
+    ASSERT_TRUE(nicore::test::qcompareEqual(sum,1.0f)) << msg.str();
 
 
     // Test odd number
@@ -770,7 +731,7 @@ void FrameWorkTest::testBuildFileList_GeneratedGolden()
     N=config.ProjectionInfo.nLastIndex-config.ProjectionInfo.nFirstIndex+1;
     BuildFileList(config,ProjectionList);
     msg.str(""); msg<<"Expected size "<<N<<", got "<<ProjectionList.size();
-    QVERIFY2(ProjectionList.size()==N,msg.str().c_str());
+    ASSERT_TRUE(ProjectionList.size()==N) << msg.str();
     sum=0.0f;
 
     std::vector<float> gv180b={ 0.f       , 111.24611797f,  42.49223595f, 153.73835392f,
@@ -785,15 +746,15 @@ void FrameWorkTest::testBuildFileList_GeneratedGolden()
     for (auto &it: ProjectionList)
     {
         sum+=it.second.weight;
-        QCOMPARE(it.first,*git);
+        NICORE_COMPARE(it.first, *git);
         ++git;
     }
 
     msg.str(""); msg<<"Expected 1.0, got "<<sum;
-    QVERIFY2(qFuzzyCompare(sum,1.0f),msg.str().c_str());
+    ASSERT_TRUE(nicore::test::qcompareEqual(sum,1.0f)) << msg.str();
 }
 
-void FrameWorkTest::testBuildFileList_GeneratedGolden_offset()
+TEST_F(FrameWorkTest, testBuildFileList_GeneratedGolden_offset)
 {
     std::ostringstream msg;
     size_t N=10;
@@ -812,7 +773,7 @@ void FrameWorkTest::testBuildFileList_GeneratedGolden_offset()
     BuildFileList(config,ProjectionList);
     N=config.ProjectionInfo.nLastIndex-config.ProjectionInfo.nFirstIndex+1;
     msg.str(""); msg<<"Expected size "<<N<<", got "<<ProjectionList.size();
-    QVERIFY2(ProjectionList.size()==N,msg.str().c_str());
+    ASSERT_TRUE(ProjectionList.size()==N) << msg.str();
     float sum=0.0f;
 
     std::vector<float> gv180={ 0.f       , 111.24611797f,  42.49223595f, 153.73835392f,
@@ -821,24 +782,24 @@ void FrameWorkTest::testBuildFileList_GeneratedGolden_offset()
                             74.9534157f ,   6.19971f, 117.44565165f,  48.69176962f,
                            159.9378876f ,  91.18400557f,  22.43012355f};
 
-    QCOMPARE(ProjectionList.size(),gv180.size());
+    NICORE_COMPARE(ProjectionList.size(), gv180.size());
     std::sort(gv180.begin(),gv180.end());
     auto git=gv180.begin();
 
     for (auto &it: ProjectionList) {
         sum+=it.second.weight;
-        QCOMPARE(it.first,*git);
+        NICORE_COMPARE(it.first, *git);
         ++git;
     }
 
     msg.str(""); msg<<"Expected 1.0, got "<<sum;
-    QVERIFY2(qFuzzyCompare(sum,1.0f),msg.str().c_str());
+    ASSERT_TRUE(nicore::test::qcompareEqual(sum,1.0f)) << msg.str();
 
     config.ProjectionInfo.fScanArc[1]=360.0f;
     BuildFileList(config,ProjectionList);
     N=config.ProjectionInfo.nLastIndex-config.ProjectionInfo.nFirstIndex+1;
     msg.str(""); msg<<"Expected size "<<N<<", got "<<ProjectionList.size();
-    QVERIFY2(ProjectionList.size()==N,msg.str().c_str());
+    ASSERT_TRUE(ProjectionList.size()==N) << msg.str();
     sum=0.0f;
 
     std::vector<float> gv360 = {   0.0f      , 291.2461f  , 222.49222f , 153.73837f ,  84.98446f ,
@@ -846,7 +807,7 @@ void FrameWorkTest::testBuildFileList_GeneratedGolden_offset()
                              32.46121f , 323.70724f , 254.95349f , 186.19952f , 117.44578f ,
                              48.691597f, 339.93784f , 271.18408f , 202.43034f};
 
-    QCOMPARE(ProjectionList.size(),gv360.size());
+    NICORE_COMPARE(ProjectionList.size(), gv360.size());
     std::sort(gv360.begin(),gv360.end());
 
     git = gv360.begin();
@@ -854,12 +815,12 @@ void FrameWorkTest::testBuildFileList_GeneratedGolden_offset()
     for (auto &it: ProjectionList)
     {
         sum+=it.second.weight;
-        QCOMPARE(it.first,*git);
+        NICORE_COMPARE(it.first, *git);
         ++git;
     }
 
     msg.str(""); msg<<"Expected 1.0, got "<<sum;
-    QVERIFY2(qFuzzyCompare(sum,1.0f),msg.str().c_str());
+    ASSERT_TRUE(nicore::test::qcompareEqual(sum,1.0f)) << msg.str();
 
 
     // Test odd number
@@ -873,7 +834,7 @@ void FrameWorkTest::testBuildFileList_GeneratedGolden_offset()
     N=config.ProjectionInfo.nLastIndex-config.ProjectionInfo.nFirstIndex+1;
     BuildFileList(config,ProjectionList);
     msg.str(""); msg<<"Expected size "<<N<<", got "<<ProjectionList.size();
-    QVERIFY2(ProjectionList.size()==N,msg.str().c_str());
+    ASSERT_TRUE(ProjectionList.size()==N) << msg.str();
     sum=0.0f;
 
     std::vector<float> gv180b={ 0.f       , 111.24611797f,  42.49223595f, 153.73835392f,
@@ -888,15 +849,15 @@ void FrameWorkTest::testBuildFileList_GeneratedGolden_offset()
     for (auto &it: ProjectionList)
     {
         sum+=it.second.weight;
-        QCOMPARE(it.first,*git);
+        NICORE_COMPARE(it.first, *git);
         ++git;
     }
 
     msg.str(""); msg<<"Expected 1.0, got "<<sum;
-    QVERIFY2(qFuzzyCompare(sum,1.0f),msg.str().c_str());
+    ASSERT_TRUE(nicore::test::qcompareEqual(sum,1.0f)) << msg.str();
 }
 
-void FrameWorkTest::testBuildFileList_GeneratedGolden_delay()
+TEST_F(FrameWorkTest, testBuildFileList_GeneratedGolden_delay)
 {
    // Starting at index 10
     std::vector<float> gv180={32.46117974981095f,
@@ -937,15 +898,15 @@ void FrameWorkTest::testBuildFileList_GeneratedGolden_delay()
     BuildFileList(config,ProjectionList);
     N=config.ProjectionInfo.nLastIndex-config.ProjectionInfo.nFirstIndex+1;
     msg.str(""); msg<<"Expected size "<<N<<", got "<<ProjectionList.size();
-    QVERIFY2(ProjectionList.size()==N,msg.str().c_str());
+    ASSERT_TRUE(ProjectionList.size()==N) << msg.str();
 
 
-    QCOMPARE(ProjectionList.size(),gv180.size());
+    NICORE_COMPARE(ProjectionList.size(), gv180.size());
     std::sort(gv180.begin(),gv180.end());
     auto git=gv180.begin();
 
     for (auto &it: ProjectionList) {
-        QCOMPARE(it.first,*git);
+        NICORE_COMPARE(it.first, *git);
         ++git;
     }
 
@@ -962,20 +923,20 @@ void FrameWorkTest::testBuildFileList_GeneratedGolden_delay()
     BuildFileList(config,ProjectionList);
     N=config.ProjectionInfo.nLastIndex-config.ProjectionInfo.nFirstIndex+1;
     msg.str(""); msg<<"Expected size "<<N<<", got "<<ProjectionList.size();
-    QVERIFY2(ProjectionList.size()==N,msg.str().c_str());
+    ASSERT_TRUE(ProjectionList.size()==N) << msg.str();
 
 
-    QCOMPARE(ProjectionList.size(),gv180.size());
+    NICORE_COMPARE(ProjectionList.size(), gv180.size());
     std::sort(gv180.begin(),gv180.end());
     git=gv180.begin();
 
     for (auto &it: ProjectionList) {
-        QCOMPARE(it.first,*git);
+        NICORE_COMPARE(it.first, *git);
         ++git;
     }
 }
 
-void FrameWorkTest::testBuildFileList_GeneratedInvGolden()
+TEST_F(FrameWorkTest, testBuildFileList_GeneratedInvGolden)
 {
     std::ostringstream msg;
     size_t N=10;
@@ -994,7 +955,7 @@ void FrameWorkTest::testBuildFileList_GeneratedInvGolden()
     BuildFileList(config,ProjectionList);
     N=config.ProjectionInfo.nLastIndex-config.ProjectionInfo.nFirstIndex+1;
     msg.str(""); msg<<"Expected size "<<N<<", got "<<ProjectionList.size();
-    QVERIFY2(ProjectionList.size()==N,msg.str().c_str());
+    ASSERT_TRUE(ProjectionList.size()==N) << msg.str();
     float sum=0.0f;
 
     std::vector<float> gv180={  0.f,        111.24612f ,   42.492245f,  153.73833f,    84.98449f,    16.23059f,
@@ -1003,25 +964,25 @@ void FrameWorkTest::testBuildFileList_GeneratedInvGolden()
              22.430218f };
 
 
-    QCOMPARE(ProjectionList.size(),gv180.size());
+    NICORE_COMPARE(ProjectionList.size(), gv180.size());
     std::sort(gv180.begin(),gv180.end());
     auto git=gv180.begin();
 
     for (const auto &it: ProjectionList)
     {
         sum+=it.second.weight;
-        QCOMPARE(it.first,*git);
+        NICORE_COMPARE(it.first, *git);
         ++git;
     }
 
     msg.str(""); msg<<"Expected 1.0, got "<<sum;
-    QVERIFY2(qFuzzyCompare(sum,1.0f),msg.str().c_str());
+    ASSERT_TRUE(nicore::test::qcompareEqual(sum,1.0f)) << msg.str();
 
     config.ProjectionInfo.fScanArc[1]=360.0f;
     BuildFileList(config,ProjectionList);
     N=config.ProjectionInfo.nLastIndex-config.ProjectionInfo.nFirstIndex+1;
     msg.str(""); msg<<"Expected size "<<N<<", got "<<ProjectionList.size();
-    QVERIFY2(ProjectionList.size()==N,msg.str().c_str());
+    ASSERT_TRUE(ProjectionList.size()==N) << msg.str();
     sum=0.0f;
 
     std::vector<float> gv360 = {   0.f      ,  111.24612f  , 222.49223f  , 333.7383f  ,   84.98449f ,  196.23059f,
@@ -1029,7 +990,7 @@ void FrameWorkTest::testBuildFileList_GeneratedInvGolden()
                                   254.95332f ,    6.19958f ,117.44559f ,  228.69177f ,  339.93796f ,   91.18403f,
                                   202.4302f   };
 
-    QCOMPARE(ProjectionList.size(),gv360.size());
+    NICORE_COMPARE(ProjectionList.size(), gv360.size());
     std::sort(gv360.begin(),gv360.end());
 
     git = gv360.begin();
@@ -1037,12 +998,12 @@ void FrameWorkTest::testBuildFileList_GeneratedInvGolden()
     for (const auto &it: ProjectionList)
     {
         sum+=it.second.weight;
-        QCOMPARE(it.first,*git);
+        NICORE_COMPARE(it.first, *git);
         ++git;
     }
 
     msg.str(""); msg<<"Expected 1.0, got "<<sum;
-    QVERIFY2(qFuzzyCompare(sum,1.0f),msg.str().c_str());
+    ASSERT_TRUE(nicore::test::qcompareEqual(sum,1.0f)) << msg.str();
 
 
     // Test odd number
@@ -1056,7 +1017,7 @@ void FrameWorkTest::testBuildFileList_GeneratedInvGolden()
     N=config.ProjectionInfo.nLastIndex-config.ProjectionInfo.nFirstIndex+1;
     BuildFileList(config,ProjectionList);
     msg.str(""); msg<<"Expected size "<<N<<", got "<<ProjectionList.size();
-    QVERIFY2(ProjectionList.size()==N,msg.str().c_str());
+    ASSERT_TRUE(ProjectionList.size()==N) << msg.str();
     sum=0.0f;
 
     std::vector<float> gv180odd={  0.f,        111.24612f ,   42.492245f,  153.73833f,    84.98449f,    16.23059f,
@@ -1069,20 +1030,20 @@ void FrameWorkTest::testBuildFileList_GeneratedInvGolden()
     for (const auto &it: ProjectionList)
     {
         sum+=it.second.weight;
-        QCOMPARE(it.first,*git);
+        NICORE_COMPARE(it.first, *git);
         ++git;
     }
 
     msg.str(""); msg<<"Expected 1.0, got "<<sum;
-    QVERIFY2(qFuzzyCompare(sum,1.0f),msg.str().c_str());
+    ASSERT_TRUE(nicore::test::qcompareEqual(sum,1.0f)) << msg.str();
 }
 
-void FrameWorkTest::testBuildFileList_GeneratedInvGolden_delay()
+TEST_F(FrameWorkTest, testBuildFileList_GeneratedInvGolden_delay)
 {
 
 }
 
-void FrameWorkTest::testBuildFileList()
+TEST_F(FrameWorkTest, testBuildFileList)
 {
     // File list
     std::ofstream listfile("listfile.txt");
@@ -1105,7 +1066,7 @@ void FrameWorkTest::testBuildFileList()
     std::map<float,ProjectionInfo> ProjectionList;
     BuildFileList(config,ProjectionList);
 
-    QVERIFY(ProjectionList.size()==i+1);
+    ASSERT_TRUE(ProjectionList.size()==i+1);
 
     i=0;
     float sum=0.0f;
@@ -1115,16 +1076,16 @@ void FrameWorkTest::testBuildFileList()
         msg.str("");
         fname<<"file_"<<setfill('0') << setw(5) << i <<".fits";
         msg<<fname.str()<<"!="<<it->second.name;
-        QVERIFY2(it->second.name==fname.str(),msg.str().c_str());
-        QVERIFY(it->second.angle==static_cast<float>(18*i));
+        ASSERT_TRUE(it->second.name==fname.str()) << msg.str();
+        ASSERT_TRUE(it->second.angle==static_cast<float>(18*i));
         sum+=it->second.weight;
     }
 
     msg.str(""); msg<<"Expected 1.0, got "<<sum;
-    QVERIFY2(qFuzzyCompare(sum,1.0f),msg.str().c_str());
+    ASSERT_TRUE(nicore::test::qcompareEqual(sum,1.0f)) << msg.str();
 }
 
-void FrameWorkTest::testProcessTimingLogger()
+TEST_F(FrameWorkTest, testProcessTimingLogger)
 {
     ProcessTimingLogger ptl("test.json");
 
@@ -1138,7 +1099,7 @@ void FrameWorkTest::testProcessTimingLogger()
 }
 
 
-void FrameWorkTest::testBuildFileList_SequenceDropProjections()
+TEST_F(FrameWorkTest, testBuildFileList_SequenceDropProjections)
 {
     std::ostringstream msg;
     ReconConfig config("");
@@ -1157,7 +1118,7 @@ void FrameWorkTest::testBuildFileList_SequenceDropProjections()
     msg.str(""); msg<<"Expected size "
         <<expectedSize
         <<", got "<<ProjectionList.size();
-    QVERIFY2(ProjectionList.size()==expectedSize,msg.str().c_str());
+    ASSERT_TRUE(ProjectionList.size()==expectedSize) << msg.str();
     float sum=0.0f;
     for (const auto & item: ProjectionList) 
     {
@@ -1169,12 +1130,12 @@ void FrameWorkTest::testBuildFileList_SequenceDropProjections()
     }
 
     msg.str(""); msg<<"Expected 1.0, got "<<sum;
-    QVERIFY2(qFuzzyCompare(sum,1.0f),msg.str().c_str());
+    ASSERT_TRUE(nicore::test::qcompareEqual(sum,1.0f)) << msg.str();
 
     
 }
 
-void FrameWorkTest::testBuildFileList_SequenceSkipProjections()
+TEST_F(FrameWorkTest, testBuildFileList_SequenceSkipProjections)
 {
     std::ostringstream msg;
     ReconConfig config("");
@@ -1194,7 +1155,7 @@ void FrameWorkTest::testBuildFileList_SequenceSkipProjections()
     msg.str(""); msg<<"Expected size "
         <<expectedSize
         <<", got "<<ProjectionList.size();
-    QVERIFY2(ProjectionList.size()==expectedSize,msg.str().c_str());
+    ASSERT_TRUE(ProjectionList.size()==expectedSize) << msg.str();
     float sum=0.0f;
     for (const auto & item: ProjectionList) 
     {
@@ -1206,24 +1167,12 @@ void FrameWorkTest::testBuildFileList_SequenceSkipProjections()
     }
 
     msg.str(""); msg<<"Expected 1.0, got "<<sum;
-    QVERIFY2(qFuzzyCompare(sum,1.0f),msg.str().c_str());
+    ASSERT_TRUE(nicore::test::qcompareEqual(sum,1.0f)) << msg.str();
 
     
 }
 
-void FrameWorkTest::testBuildFileList_skipGolden()
+TEST_F(FrameWorkTest, testBuildFileList_skipGolden)
 {
 
 }
-
-#ifdef __APPLE__
-    #pragma clang diagnostic push
-    #pragma clang diagnostic ignored "-Wgnu-zero-variadic-macro-arguments"
-    QTEST_APPLESS_MAIN(FrameWorkTest)
-    #pragma clang diagnostic pop
-#else
-    QTEST_APPLESS_MAIN(FrameWorkTest)
-#endif
-
-
-#include "tst_frameworktest.moc"

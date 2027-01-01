@@ -1,7 +1,7 @@
+#include <nicore_test.h>
+
 #include <list>
 
-#include <QString>
-#include <QtTest>
 
 #include <base/timage.h>
 #include <io/io_tiff.h>
@@ -10,25 +10,9 @@
 #include <nnforwardprojector.h>
 #include <linearforwardprojector.h>
 
-class AlgorithmTesterTest : public QObject
+TEST(AlgorithmTesterTest, testNN)
 {
-    Q_OBJECT
-
-public:
-    AlgorithmTesterTest();
-
-private Q_SLOTS:
-    void testNN();
-    void testLinearFwd();
-};
-
-AlgorithmTesterTest::AlgorithmTesterTest()
-{
-}
-
-void AlgorithmTesterTest::testNN()
-{
-    // QSKIP("Under development");
+    // GTEST_SKIP() << "Under development";
 //     list<float> angles;
 //     int N=360;
 
@@ -43,25 +27,25 @@ void AlgorithmTesterTest::testNN()
 
 //     kipl::io::ReadTIFF(slice,"../../data/simple_sample.tif");
 //     nnfp.project(slice,angles,proj);
-//     QVERIFY(angles.size()==proj.Size(1));
+//     ASSERT_TRUE(angles.size()==proj.Size(1));
 //     kipl::io::WriteTIFF(proj,"resultNN_simplesample.tif",kipl::base::Float32);
 
 //     kipl::io::ReadTIFF(slice,"../../data/disk256.tif");
 //     nnfp.project(slice,angles,proj);
-//     QVERIFY(angles.size()==proj.Size(1));
+//     ASSERT_TRUE(angles.size()==proj.Size(1));
 //     kipl::io::WriteTIFF(proj,"resultNN_disk256.tif",kipl::base::Float32);
 
 //     kipl::io::ReadTIFF(slice,"../../data/twodisks256.tif");
 //     nnfp.project(slice,angles,proj);
-//     QVERIFY(angles.size()==proj.Size(1));
+//     ASSERT_TRUE(angles.size()==proj.Size(1));
 //     kipl::io::WriteTIFF(proj,"resultNN_twodisks256.tif",kipl::base::Float32);
 
-  //  QVERIFY2(true, "Failure");
+  //  ASSERT_TRUE(true) << "Failure";
 }
 
-void AlgorithmTesterTest::testLinearFwd()
+TEST(AlgorithmTesterTest, testLinearFwd)
 {
-//     QSKIP("Under development");
+//     GTEST_SKIP() << "Under development";
 //     list<float> angles;
 //     int N=360;
 
@@ -76,30 +60,18 @@ void AlgorithmTesterTest::testLinearFwd()
 
 //     kipl::io::ReadTIFF(slice,"../../data/simple_sample.tif");
 //     linfp.project(slice,angles,proj);
-//     QVERIFY(angles.size()==proj.Size(1));
+//     ASSERT_TRUE(angles.size()==proj.Size(1));
 //     kipl::io::WriteTIFF(proj,"resultLin_simplesample.tif",kipl::base::Float32);
 
 //     kipl::io::ReadTIFF(slice,"../../data/disk256.tif");
 //     linfp.project(slice,angles,proj);
-//     QVERIFY(angles.size()==proj.Size(1));
+//     ASSERT_TRUE(angles.size()==proj.Size(1));
 //     kipl::io::WriteTIFF(proj,"resultLin_disk256.tif",kipl::base::Float32);
 
 //     kipl::io::ReadTIFF(slice,"../../data/twodisks256.tif");
 //     linfp.project(slice,angles,proj);
-//     QVERIFY(angles.size()==proj.Size(1));
+//     ASSERT_TRUE(angles.size()==proj.Size(1));
 //     kipl::io::WriteTIFF(proj,"resultLin_twodisks256.tif",kipl::base::Float32);
 
-  //  QVERIFY2(true, "Failure");
+  //  ASSERT_TRUE(true) << "Failure";
 }
-
-#ifdef __APPLE__
-    #pragma clang diagnostic push
-    #pragma clang diagnostic ignored "-Wgnu-zero-variadic-macro-arguments"
-    QTEST_APPLESS_MAIN(AlgorithmTesterTest)
-    #pragma clang diagnostic pop
-#else
-    QTEST_APPLESS_MAIN(AlgorithmTesterTest)
-#endif
-
-
-#include "tst_algorithmtester.moc"

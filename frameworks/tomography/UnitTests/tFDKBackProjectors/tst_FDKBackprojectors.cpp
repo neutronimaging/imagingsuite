@@ -1,7 +1,7 @@
-#include <QtTest>
-#include <QDebug>
-
 // add necessary includes here
+#include <nicore_test.h>
+
+#include <iostream>
 #include <string>
 #include <map>
 #include <exception>
@@ -10,93 +10,62 @@
 #include <fdkbp.h>
 #include <fdkbp_single.h>
 
-class TFDKBackProjectors : public QObject
-{
-    Q_OBJECT
-
-public:
-    TFDKBackProjectors();
-    ~TFDKBackProjectors();
-
-private slots:
-    void test_GetModuleList();
-    void test_ftkbp_Initialize();
-    void test_ftkbp_single_Initialize();
-    void test_enum_algorithm();
-    void test_enum_interpolation();
-
-};
-
-TFDKBackProjectors::TFDKBackProjectors()
-{
-
-}
-
-TFDKBackProjectors::~TFDKBackProjectors()
-{
-
-}
-
-void TFDKBackProjectors::test_GetModuleList()
+TEST(TFDKBackProjectors, test_GetModuleList)
 {
     std::map<std::string, std::map<std::string, std::string> > modulelist;
     GetModuleList("muhrecbp", reinterpret_cast<void *>(&modulelist));
-    qDebug() << modulelist.size();
+    std::cout << modulelist.size() << std::endl;
 
-    QCOMPARE(modulelist.size(),2UL);
+    NICORE_COMPARE(modulelist.size(), 2UL);
 }
 
-void TFDKBackProjectors::test_ftkbp_Initialize()
+TEST(TFDKBackProjectors, test_ftkbp_Initialize)
 {
 
 }
 
-void TFDKBackProjectors::test_ftkbp_single_Initialize()
+TEST(TFDKBackProjectors, test_ftkbp_single_Initialize)
 {
 
 }
 
-void TFDKBackProjectors::test_enum_algorithm()
+TEST(TFDKBackProjectors, test_enum_algorithm)
 {
     eFDKbp_singleAlgorithms alg;
     string2enum("c", alg);
-    QCOMPARE(alg, eFDKbp_singleAlgorithms::c);
+    NICORE_COMPARE(alg, eFDKbp_singleAlgorithms::c);
 
     string2enum("c2", alg);
-    QCOMPARE(alg, eFDKbp_singleAlgorithms::c2);
+    NICORE_COMPARE(alg, eFDKbp_singleAlgorithms::c2);
 
     string2enum("stl", alg);
-    QCOMPARE(alg, eFDKbp_singleAlgorithms::stl);
+    NICORE_COMPARE(alg, eFDKbp_singleAlgorithms::stl);
 
     string2enum("reference", alg);
-    QCOMPARE(alg, eFDKbp_singleAlgorithms::reference);
+    NICORE_COMPARE(alg, eFDKbp_singleAlgorithms::reference);
 
-    QCOMPARE(enum2string(eFDKbp_singleAlgorithms::reference), "reference");
-    QCOMPARE(enum2string(eFDKbp_singleAlgorithms::c), "c");
-    QCOMPARE(enum2string(eFDKbp_singleAlgorithms::c2), "c2");
-    QCOMPARE(enum2string(eFDKbp_singleAlgorithms::stl), "stl");
+    NICORE_COMPARE(enum2string(eFDKbp_singleAlgorithms::reference), "reference");
+    NICORE_COMPARE(enum2string(eFDKbp_singleAlgorithms::c), "c");
+    NICORE_COMPARE(enum2string(eFDKbp_singleAlgorithms::c2), "c2");
+    NICORE_COMPARE(enum2string(eFDKbp_singleAlgorithms::stl), "stl");
 
-    QVERIFY_THROWS_EXCEPTION(std::runtime_error, string2enum("unknown", alg));
-    QVERIFY_THROWS_EXCEPTION(std::runtime_error, enum2string(static_cast<eFDKbp_singleAlgorithms>(-1)));
+    ASSERT_THROW(string2enum("unknown", alg), std::runtime_error);
+    ASSERT_THROW(enum2string(static_cast<eFDKbp_singleAlgorithms>(-1)), std::runtime_error);
 }
 
-void TFDKBackProjectors::test_enum_interpolation()
+TEST(TFDKBackProjectors, test_enum_interpolation)
 {
     eFDKbp_interpolation interp;
     string2enum("nearest", interp);
-    QCOMPARE(interp, eFDKbp_interpolation::nearest);
+    NICORE_COMPARE(interp, eFDKbp_interpolation::nearest);
 
     string2enum("bilinear", interp);
-    QCOMPARE(interp, eFDKbp_interpolation::bilinear);
+    NICORE_COMPARE(interp, eFDKbp_interpolation::bilinear);
 
-    QCOMPARE(enum2string(eFDKbp_interpolation::nearest), "nearest");
-    QCOMPARE(enum2string(eFDKbp_interpolation::bilinear), "bilinear");
+    NICORE_COMPARE(enum2string(eFDKbp_interpolation::nearest), "nearest");
+    NICORE_COMPARE(enum2string(eFDKbp_interpolation::bilinear), "bilinear");
 
-    QVERIFY_THROWS_EXCEPTION(std::runtime_error, string2enum("unknown", interp));
-    QVERIFY_THROWS_EXCEPTION(std::runtime_error, enum2string(static_cast<eFDKbp_interpolation>(-1)));
+    ASSERT_THROW(string2enum("unknown", interp), std::runtime_error);
+    ASSERT_THROW(enum2string(static_cast<eFDKbp_interpolation>(-1)), std::runtime_error);
 
 }
-
-QTEST_APPLESS_MAIN(TFDKBackProjectors)
-
-#include "tst_FDKBackprojectors.moc"

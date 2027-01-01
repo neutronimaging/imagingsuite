@@ -1,5 +1,8 @@
 //<LICENSE>
 
+#include <nicore_test.h>
+
+#include <iostream>
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -7,9 +10,6 @@
 #include <string>
 #include <vector>
 
-#include <QString>
-#include <QtTest>
-#include <QDebug>
 
 #include <MorphSpotCleanModule.h>
 #include <SortSpotCleanModule.h>
@@ -24,43 +24,13 @@
 #include <ISSfilter.h>
 #include <scalespace/ISSfilter2D.h>
 
-class TStdPreprocModulesTest : public QObject
-{
-    Q_OBJECT
-
-public:
-    TStdPreprocModulesTest();
-
-private Q_SLOTS:
-    void testGetModuleList();
-    void testFullLogNorm();
-    void testNormModules_data();
-    void testNormModules();
-    void testNormModules_RepeatSinogram();
-    void testNormModules_WrongSize();
-    void testLogProjection();
-    void testSingleProjectionModules();
-    void testMorpSpotClean_Initialize();
-    void testMorpSpotClean_Process();
-    void testSortSpotClean_SmallBlock();
-    void testSortSpotClean_Settings();
-    void testISSfilter_data();
-    void testISSfilter();
-    void testSpotClean();
-};
-
-TStdPreprocModulesTest::TStdPreprocModulesTest()
-{
-
-}
-
-void TStdPreprocModulesTest::testGetModuleList()
+TEST(TStdPreprocModulesTest, testGetModuleList)
 {
     std::map<std::string, std::map<std::string, std::string> > modulelist;
     GetModuleList("muhrec", reinterpret_cast<void *>(&modulelist));
-    qDebug() << modulelist.size();
+    std::cout << modulelist.size() << std::endl;
 
-    QCOMPARE(modulelist.size(),22UL);
+    NICORE_COMPARE(modulelist.size(), 22UL);
 }
 
 namespace {
@@ -74,7 +44,7 @@ public:
 
 // Projections with different doses. With dose correction the result does not depend on the dose, without (issue 822:
 // crash, or the projections were corrected but not the references) it is -log((projection-dark)/(flat-dark)).
-void TStdPreprocModulesTest::testFullLogNorm()
+TEST(TStdPreprocModulesTest, testFullLogNorm)
 {
     const size_t cols = 7UL, rows = 5UL, count = 3UL;
     const std::vector<float> doses = {100.0f,200.0f,50.0f};
@@ -94,7 +64,7 @@ void TStdPreprocModulesTest::testFullLogNorm()
             FullLogNormTester module;
             auto parameters = module.GetParameters();
             parameters["usenormregion"] = useDose ? "true" : "false";
-            QCOMPARE(module.Configure(config,parameters),0);
+            NICORE_COMPARE(module.Configure(config,parameters), 0);
 
             const float bias = useDC ? dark : 0.0f;
             kipl::base::TImage<float,2> flatImage({cols,rows}), darkImage({cols,rows});
@@ -119,8 +89,7 @@ void TStdPreprocModulesTest::testFullLogNorm()
                     const float response = 1.0f+0.1f*static_cast<float>(i);
                     const float expected = -std::log(transmission*(useOB ? 1.0f : response)*(useDose ? 1.0f : doses[j]));
                     const float result   = img[i+j*cols*rows];
-                    QVERIFY2(std::fabs(result-expected)<1.0e-5f,
-                             (label+", projection "+std::to_string(j)+": "+std::to_string(result)+" instead of "+std::to_string(expected)).c_str());
+                    ASSERT_TRUE(std::fabs(result-expected)<1.0e-5f) << (label+", projection "+std::to_string(j)+": "+std::to_string(result)+" instead of "+std::to_string(expected));
                 }
         }
     }
@@ -265,26 +234,28 @@ kipl::base::TImage<float,3> runNorm(const NormCase &c, const NormData &data)
 }
 }
 
-void TStdPreprocModulesTest::testNormModules_data()
+namespace {
+std::string normModulesLabel(const ::testing::TestParamInfo<int> &info)
 {
-    QTest::addColumn<int>("settings");
-    for (int i=0; i<64; ++i)
-    {
-        std::string label = i & 1 ? "FullLogNorm" : "FullNorm";
-        label += i &  2 ? " OB"     : "";
-        label += i &  4 ? " DC"     : "";
-        label += i &  8 ? " dose"   : "";
-        label += i & 16 ? " LUT"    : "";
-        label += i & 32 ? " volume" : " projections";
-        QTest::newRow(label.c_str()) << i;
-    }
+    const int i = info.param;
+    std::string label = i & 1 ? "FullLogNorm" : "FullNorm";
+    label += i &  2 ? "_OB"     : "";
+    label += i &  4 ? "_DC"     : "";
+    label += i &  8 ? "_dose"   : "";
+    label += i & 16 ? "_LUT"    : "";
+    label += i & 32 ? "_volume" : "_projections";
+    return label;
 }
+}
+
+class TStdPreprocModulesTest_testNormModules : public ::testing::TestWithParam<int> {};
+INSTANTIATE_TEST_SUITE_P(Settings, TStdPreprocModulesTest_testNormModules, ::testing::Range(0,64), normModulesLabel);
 
 // All settings of FullLogNorm and FullNorm, also for pixels without signal. The images are smaller and larger than the
 // blocks that are processed in parallel.
-void TStdPreprocModulesTest::testNormModules()
+TEST_P(TStdPreprocModulesTest_testNormModules, testNormModules)
 {
-    QFETCH(int,settings);
+    const int settings = GetParam();
     const NormCase c = {(settings & 1)!=0, (settings & 2)!=0, (settings & 4)!=0,
                         (settings & 8)!=0, (settings & 16)!=0, (settings & 32)!=0};
 
@@ -297,7 +268,7 @@ void TStdPreprocModulesTest::testNormModules()
         auto run = [&]() { return c.logarithm ? runNorm<FullLogNorm>(c,data) : runNorm<FullNorm>(c,data); };
         if (!possible)
         {
-            QVERIFY_THROWS_EXCEPTION(ReconException,run());
+            ASSERT_THROW(run(), ReconException);
             continue;
         }
 
@@ -310,7 +281,7 @@ void TStdPreprocModulesTest::testNormModules()
             size_t differences = 0UL;
             for (size_t i=0; i<result.Size(); ++i)
                 differences += result[i]!=other[i] ? 1UL : 0UL;
-            QCOMPARE(differences,0UL);
+            NICORE_COMPARE(differences, 0UL);
         }
 
         const size_t N = data.flat.Size();
@@ -320,14 +291,14 @@ void TStdPreprocModulesTest::testNormModules()
                 const float expected = normalizedPixel(c,data,i,j);
                 const float value    = result[i+j*N];
                 if (!(std::fabs(value-expected)<=2.0e-6f*std::max(1.0f,std::fabs(expected))))
-                    QFAIL(("pixel "+std::to_string(i)+", projection "+std::to_string(j)+": "+
-                           std::to_string(value)+" instead of "+std::to_string(expected)).c_str());
+                    FAIL() << ("pixel "+std::to_string(i)+", projection "+std::to_string(j)+": "+
+                           std::to_string(value)+" instead of "+std::to_string(expected));
             }
     }
 }
 
 // Repeated sinogram: the first line of the open beam image is used for all lines
-void TStdPreprocModulesTest::testNormModules_RepeatSinogram()
+TEST(TStdPreprocModulesTest, testNormModules_RepeatSinogram)
 {
     const NormCase c = {true,true,true,false,false,true};
     NormData data(13UL,5UL);
@@ -344,11 +315,11 @@ void TStdPreprocModulesTest::testNormModules_RepeatSinogram()
         const float flat  = data.flat[i%cols]-data.dark[i%cols];
         const float value = data.projections[i]-data.dark[i];
         const float expected = value<=0.0f ? 0.0f : (flat<=0.0f ? 0.0f : std::log(flat/normFlatDose))-std::log(value);
-        QVERIFY(std::fabs(result[i]-expected)<1.0e-5f);
+        ASSERT_TRUE(std::fabs(result[i]-expected)<1.0e-5f);
     }
 }
 
-void TStdPreprocModulesTest::testNormModules_WrongSize()
+TEST(TStdPreprocModulesTest, testNormModules_WrongSize)
 {
     const NormCase c = {true,true,true,false,false,true};
     const NormData data(13UL,5UL);
@@ -358,8 +329,8 @@ void TStdPreprocModulesTest::testNormModules_WrongSize()
 
     NormTester<FullLogNorm> logNorm;
     configureNorm(logNorm,c,data);
-    QVERIFY_THROWS_EXCEPTION(ReconException,logNorm.Process(img,coeff));
-    QVERIFY_THROWS_EXCEPTION(ReconException,logNorm.Process(volume,coeff));
+    ASSERT_THROW(logNorm.Process(img,coeff), ReconException);
+    ASSERT_THROW(logNorm.Process(volume,coeff), ReconException);
 
     for (bool useOB : {true,false})
         for (bool useDC : {true,false})
@@ -368,12 +339,12 @@ void TStdPreprocModulesTest::testNormModules_WrongSize()
                 continue;
             NormTester<FullNorm> norm;
             configureNorm(norm,{false,useOB,useDC,false,false,true},data);
-            QVERIFY_THROWS_EXCEPTION(ReconException,norm.Process(img,coeff));
-            QVERIFY_THROWS_EXCEPTION(ReconException,norm.Process(volume,coeff));
+            ASSERT_THROW(norm.Process(img,coeff), ReconException);
+            ASSERT_THROW(norm.Process(volume,coeff), ReconException);
         }
 }
 
-void TStdPreprocModulesTest::testLogProjection()
+TEST(TStdPreprocModulesTest, testLogProjection)
 {
     const NormData data(307UL,331UL);
     LogProjection module;
@@ -392,9 +363,9 @@ void TStdPreprocModulesTest::testLogProjection()
     {
         const float value    = data.projections[i];
         const float expected = value<=0.0f ? 0.0f : -2.0f*std::log(value);
-        QVERIFY(std::fabs(volume[i]-expected)<1.0e-5f);
+        ASSERT_TRUE(std::fabs(volume[i]-expected)<1.0e-5f);
         if (i<img.Size())
-            QVERIFY(std::fabs(img[i]-expected)<1.0e-5f);
+            ASSERT_TRUE(std::fabs(img[i]-expected)<1.0e-5f);
     }
 }
 
@@ -414,7 +385,7 @@ public:
 }
 
 // NegLogProjection and DoseWeightProjection are in no module list, but they are kept
-void TStdPreprocModulesTest::testSingleProjectionModules()
+TEST(TStdPreprocModulesTest, testSingleProjectionModules)
 {
     const NormData data(307UL,331UL);
     const std::vector<size_t> region = {10UL,20UL,40UL,60UL};
@@ -441,16 +412,16 @@ void TStdPreprocModulesTest::testSingleProjectionModules()
         for (size_t i=0; i<original.Size(); ++i)
         {
             const float value = original[i];
-            QVERIFY(std::fabs(logImage[i]-(value<=0.0f ? 0.0f : -std::log(value)+std::log(weight)))<1.0e-5f);
-            QVERIFY(std::fabs(doseImage[i]-weight*value)<=1.0e-6f*std::fabs(weight*value));
+            ASSERT_TRUE(std::fabs(logImage[i]-(value<=0.0f ? 0.0f : -std::log(value)+std::log(weight)))<1.0e-5f);
+            ASSERT_TRUE(std::fabs(doseImage[i]-weight*value)<=1.0e-6f*std::fabs(weight*value));
         }
     }
 
     // Not implemented
-    QVERIFY_THROWS_EXCEPTION(ReconException,InvProjection());
+    ASSERT_THROW(InvProjection(), ReconException);
 }
 
-void TStdPreprocModulesTest::testMorpSpotClean_Initialize()
+TEST(TStdPreprocModulesTest, testMorpSpotClean_Initialize)
 {
     MorphSpotCleanModule msm(nullptr);
 
@@ -469,21 +440,21 @@ void TStdPreprocModulesTest::testMorpSpotClean_Initialize()
     config.LoadConfigFile(confname,"reconstructor");
 
     } catch (ModuleException &e) {
-        qDebug() << e.what();
+        std::cout << e.what() << std::endl;
         return;
     }
-    qDebug() << config.modules[1].m_sModule.c_str();
+    std::cout << config.modules[1].m_sModule.c_str() << std::endl;
     try {
         msm.Configure(config,config.modules[1].parameters); // index 1 is the morphspotclean in the config file.
     }
     catch (ModuleException &e) {
-        qDebug() << "Error "<< e.what();
+        std::cout << "Error " << e.what() << std::endl;
     }
     catch (kipl::base::KiplException &e) {
-        qDebug() << "Error "<< e.what();
+        std::cout << "Error " << e.what() << std::endl;
     }
     catch (std::exception &e){
-        qDebug() << "std Error "<< e.what();
+        std::cout << "std Error " << e.what() << std::endl;
     }
 
     std::map<std::string,std::string> expect = {
@@ -509,15 +480,15 @@ void TStdPreprocModulesTest::testMorpSpotClean_Initialize()
         auto it = pars.find(exp.first);
         if (it != pars.end())
         {
-            QCOMPARE(it->second,exp.second);
+            NICORE_COMPARE(it->second, exp.second);
         }
         else {
-            QFAIL(exp.first.c_str());
+            FAIL() << exp.first;
         }
     }
 }
 
-void TStdPreprocModulesTest::testMorpSpotClean_Process()
+TEST(TStdPreprocModulesTest, testMorpSpotClean_Process)
 {
     MorphSpotCleanModule msm(nullptr);
 
@@ -538,7 +509,7 @@ void TStdPreprocModulesTest::testMorpSpotClean_Process()
         config.LoadConfigFile(confname,"reconstructor");
         msm.Configure(config,config.modules[1].parameters);
     } catch (ModuleException &e) {
-        qDebug() << e.what();
+        std::cout << e.what() << std::endl;
         return;
     }
 
@@ -575,13 +546,13 @@ kipl::base::TImage<float,3> spotProjections(size_t rows, float spot, size_t &pos
 }
 
 // Issue 854: a slice block with fewer rows than the patch size terminated the program
-void TStdPreprocModulesTest::testSortSpotClean_SmallBlock()
+TEST(TStdPreprocModulesTest, testSortSpotClean_SmallBlock)
 {
     SortSpotCleanModule module(nullptr);
     ReconConfig config("");
     auto parameters = module.GetParameters();
     parameters["threshold"] = "3";
-    QCOMPARE(module.Configure(config,parameters),0);
+    NICORE_COMPARE(module.Configure(config,parameters), 0);
 
     std::map<std::string,std::string> coeff;
     for (size_t rows : {1UL,8UL,31UL,32UL,40UL})
@@ -589,12 +560,12 @@ void TStdPreprocModulesTest::testSortSpotClean_SmallBlock()
         size_t pos = 0UL;
         auto img = spotProjections(rows,5.0f,pos);
         module.Process(img,coeff);
-        QVERIFY2(std::fabs(img[pos]-1.005f)<0.01f,std::to_string(rows).c_str());
+        ASSERT_TRUE(std::fabs(img[pos]-1.005f)<0.01f) << std::to_string(rows);
     }
 }
 
 // The settings must reach the cleaner
-void TStdPreprocModulesTest::testSortSpotClean_Settings()
+TEST(TStdPreprocModulesTest, testSortSpotClean_Settings)
 {
     SortSpotCleanModule module(nullptr);
     ReconConfig config("");
@@ -607,16 +578,16 @@ void TStdPreprocModulesTest::testSortSpotClean_Settings()
     const auto original = spotProjections(64UL,5.0f,pos);
     float mean4 = (original[pos-1UL]+original[pos+1UL]+original[pos-64UL]+original[pos+64UL])/4.0f;
     float mean8 = mean4/2.0f+(original[pos-65UL]+original[pos-63UL]+original[pos+63UL]+original[pos+65UL])/8.0f;
-    QVERIFY(std::fabs(mean4-mean8)>1.0e-4f);
+    ASSERT_TRUE(std::fabs(mean4-mean8)>1.0e-4f);
 
     for (const auto &item : std::map<std::string,float>{{"conn4",mean4},{"conn8",mean8}})
     {
         auto img = original;
         img.Clone();
         parameters["connectivity"] = item.first;
-        QCOMPARE(module.Configure(config,parameters),0);
+        NICORE_COMPARE(module.Configure(config,parameters), 0);
         module.Process(img,coeff);
-        QVERIFY2(std::fabs(img[pos]-item.second)<1.0e-5f,item.first.c_str());
+        ASSERT_TRUE(std::fabs(img[pos]-item.second)<1.0e-5f) << item.first;
     }
 
     auto img = original;
@@ -626,12 +597,12 @@ void TStdPreprocModulesTest::testSortSpotClean_Settings()
     parameters["clampdata"]    = "true";
     parameters["minlevel"]     = "1.002";
     parameters["maxlevel"]     = "1.005";
-    QCOMPARE(module.Configure(config,parameters),0);
+    NICORE_COMPARE(module.Configure(config,parameters), 0);
     module.Process(img,coeff);
-    QCOMPARE(img[10],1.005f);
+    NICORE_COMPARE(img[10], 1.005f);
     const auto range = std::minmax_element(img.GetDataPtr(),img.GetDataPtr()+img.Size());
-    QCOMPARE(*range.first,1.002f);
-    QCOMPARE(*range.second,1.005f);
+    NICORE_COMPARE(*range.first, 1.002f);
+    NICORE_COMPARE(*range.second, 1.005f);
 
     // The patch size decides which pixels the threshold is calculated from
     parameters = module.GetParameters();
@@ -642,7 +613,7 @@ void TStdPreprocModulesTest::testSortSpotClean_Settings()
     for (const char * size : {"8","64"})
     {
         parameters["patchsize"] = size;
-        QCOMPARE(module.Configure(config,parameters),0);
+        NICORE_COMPARE(module.Configure(config,parameters), 0);
         auto res = original;
         res.Clone();
         module.Process(res,coeff);
@@ -651,24 +622,32 @@ void TStdPreprocModulesTest::testSortSpotClean_Settings()
     size_t differences = 0UL;
     for (size_t i=0; i<original.Size(); ++i)
         differences += results[0][i]!=results[1][i] ? 1UL : 0UL;
-    QVERIFY(differences>0UL);
+    ASSERT_TRUE(differences>0UL);
 }
 
-void TStdPreprocModulesTest::testISSfilter_data()
+namespace {
+struct ISSfilterCase
 {
-    QTest::addColumn<bool>("scale");
-    QTest::addColumn<bool>("autoScale");
-    QTest::newRow("not scaled")          << false << false;
-    QTest::newRow("slope and intercept") << true  << false;
-    QTest::newRow("automatic")           << true  << true;
+    const char * name;
+    bool scale;
+    bool autoScale;
+};
+std::ostream & operator<<(std::ostream &s, const ISSfilterCase &c) { return s << c.name; }
 }
+
+class TStdPreprocModulesTest_testISSfilter : public ::testing::TestWithParam<ISSfilterCase> {};
+INSTANTIATE_TEST_SUITE_P(Settings, TStdPreprocModulesTest_testISSfilter, ::testing::Values(
+    ISSfilterCase{"not_scaled", false, false},
+    ISSfilterCase{"slope_and_intercept", true, false},
+    ISSfilterCase{"automatic", true, true}),
+    [](const auto &info) { return std::string(info.param.name); });
 
 // Every projection is filtered on its own: the same result for a block of projections, for single projections and with the
 // filter of kipl. The projections have different gray levels, automatic scaling must use the values of the right one.
-void TStdPreprocModulesTest::testISSfilter()
+TEST_P(TStdPreprocModulesTest_testISSfilter, testISSfilter)
 {
-    QFETCH(bool,scale);
-    QFETCH(bool,autoScale);
+    const bool scale = GetParam().scale;
+    const bool autoScale = GetParam().autoScale;
     const size_t cols = 67UL, rows = 23UL, count = 48UL, N = cols*rows;
 
     ISSfilter module;
@@ -682,7 +661,7 @@ void TStdPreprocModulesTest::testISSfilter()
     parameters["autoscale"] = autoScale ? "true" : "false";
     parameters["slope"]     = "0.5";
     parameters["intercept"] = "0.25";
-    QCOMPARE(module.Configure(config,parameters),0);
+    NICORE_COMPARE(module.Configure(config,parameters), 0);
 
     kipl::base::TImage<float,3> volume({cols,rows,count});
     for (size_t i=0; i<volume.Size(); ++i)
@@ -718,21 +697,21 @@ void TStdPreprocModulesTest::testISSfilter()
         {
             const std::string label = "pixel "+std::to_string(i)+", projection "+std::to_string(j);
             const float value = volume[i+j*N];
-            QVERIFY2(value==single[i],label.c_str());
-            QVERIFY2(std::fabs(value-(reference[i]-intercept)/slope)<=1.0e-5f*static_cast<float>(count),label.c_str());
+            ASSERT_TRUE(value==single[i]) << label;
+            ASSERT_TRUE(std::fabs(value-(reference[i]-intercept)/slope)<=1.0e-5f*static_cast<float>(count)) << label;
             changed += value!=original[i+j*N] ? 1UL : 0UL;
         }
     }
-    QVERIFY(changed>volume.Size()/2UL);
+    ASSERT_TRUE(changed>volume.Size()/2UL);
 }
 
 // The old spot cleaning is not in the module list but can be loaded by its name
-void TStdPreprocModulesTest::testSpotClean()
+TEST(TStdPreprocModulesTest, testSpotClean)
 {
     char application[] = "muhrec", name[] = "SpotClean";
     auto module = static_cast<PreprocModuleBase *>(GetModule(application,name,nullptr));
-    QVERIFY(module!=nullptr);
-    QCOMPARE(module->ModuleName(),std::string("SpotClean"));
+    ASSERT_TRUE(module!=nullptr);
+    NICORE_COMPARE(module->ModuleName(), std::string("SpotClean"));
 
     const size_t cols = 64UL, rows = 40UL, spot = 20UL*cols+30UL;
     kipl::base::TImage<float,2> img({cols,rows});
@@ -747,23 +726,12 @@ void TStdPreprocModulesTest::testSpotClean()
     module->Configure(config,coeff);
     module->Process(img,coeff);
 
-    QVERIFY(std::fabs(img[spot]-1.005f)<0.01f);
+    ASSERT_TRUE(std::fabs(img[spot]-1.005f)<0.01f);
     for (size_t i=0; i<img.Size(); ++i)
         if (i!=spot)
-            QVERIFY(std::fabs(img[i]-original[i])<0.011f);
+            ASSERT_TRUE(std::fabs(img[i]-original[i])<0.011f);
     Destroy(application,module);
 }
 
-#ifdef __APPLE__
-    #pragma clang diagnostic push
-    #pragma clang diagnostic ignored "-Wgnu-zero-variadic-macro-arguments"
-    QTEST_APPLESS_MAIN(TStdPreprocModulesTest)
-    #pragma clang diagnostic pop
-#else
-    QTEST_APPLESS_MAIN(TStdPreprocModulesTest)
-#endif
-
 
 // QTEST_APPLESS_MAIN(TStdPreprocModulesTest)
-
-#include "tst_StdPreprocModules.moc"
