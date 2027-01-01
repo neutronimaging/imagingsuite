@@ -4,9 +4,14 @@
 // add necessary includes here
 #include <nicore_test.h>
 
+#include <filesystem>
+#include <fstream>
 #include <list>
+#include <set>
+#include <sstream>
 #include <string>
 
+#include <ModuleException.h>
 #include <ReconConfig.h>
 #include <base/KiplException.h>
 #include <strings/filenames.h>
@@ -618,4 +623,188 @@ TEST(ReconConfigTests, testConfigChanged)
 
     ReconConfig c(""),d("");
     ASSERT_TRUE(c.ConfigChanged(d,freelist) == false) << "Two parameters in the free list, same config";
+}
+
+namespace {
+/// The module names in the file are found again only with the path of an installed program
+#if defined(_WIN32)
+const std::string applicationPath = "C:\\MuhRec\\";
+#elif defined(__APPLE__)
+const std::string applicationPath = "/opt/MuhRec/MacOS/";
+#else
+const std::string applicationPath = "/opt/MuhRec/bin/";
+#endif
+
+/// Writes the configuration to a file and reads it back
+ReconConfig writeAndRead(ReconConfig &config, const std::string &fileName)
+{
+    std::ofstream(fileName) << config.WriteXML();
+    ReconConfig result(applicationPath);
+    result.LoadConfigFile(fileName,"reconstructor");
+    std::filesystem::remove(fileName);
+    return result;
+}
+}
+
+// All settings are different from the defaults. They are written to the file and read back.
+TEST(ReconConfigTests, testXMLRoundTrip)
+{
+    ReconConfig config(applicationPath);
+    config.UserInformation.sOperator      = "An operator";
+    config.UserInformation.sInstrument    = "An instrument";
+    config.UserInformation.sProjectNumber = "P12345";
+    config.UserInformation.sSample        = "A sample";
+    config.UserInformation.sComment       = "A comment";
+    config.UserInformation.sDate          = "2027-01-01";
+    config.UserInformation.sVersion       = "4.7.0";
+
+    config.System.nMemory       = 1234UL;
+    config.System.eLogLevel     = kipl::logging::Logger::LogWarning;
+    config.System.bValidateData = true;
+    config.System.nMaxThreads   = 1;
+
+    auto &info = config.ProjectionInfo;
+    info.nDims              = {1111UL,1222UL};
+    info.beamgeometry       = ReconConfig::cProjections::BeamGeometry_Cone;
+    info.fResolution        = {0.123f,0.234f};
+    info.fBinning           = 2.0f;
+    info.nMargin            = 7UL;
+    info.nFirstIndex        = 11UL;
+    info.nLastIndex         = 222UL;
+    info.nProjectionStep    = 3UL;
+    info.nRepeatedView      = 2UL;
+    info.averageMethod      = ImagingAlgorithms::eAverageImageMethod::Average;
+    info.skipListMode       = ReconConfig::cProjections::SkipMode_Drop;
+    info.nlSkipList         = {12UL,15UL,16UL};
+    info.bRepeatLine        = true;
+    info.scantype           = ReconConfig::cProjections::GoldenSectionScan;
+    info.nGoldenStartIdx    = 4UL;
+    info.imagetype          = ReconConfig::cProjections::ImageType_Proj_RepeatSinogram;
+    info.fCenter            = 1023.456f;
+    info.fSOD               = 123.0f;
+    info.fSDD               = 456.0f;
+    info.fpPoint            = {512.5f,513.5f};
+    info.bTranslate         = true;
+    info.fTiltAngle         = 0.125f;
+    info.fTiltPivotPosition = 321.0f;
+    info.bCorrectTilt       = true;
+    info.sFileMask          = "data_####.tif";
+    info.sPath              = "projections/";
+    info.sReferencePath     = "references/";
+    info.sOBFileMask        = "open_####.tif";
+    info.nOBFirstIndex      = 2UL;
+    info.nOBCount           = 6UL;
+    info.sDCFileMask        = "dark_####.tif";
+    info.nDCFirstIndex      = 3UL;
+    info.nDCCount           = 7UL;
+    info.roi                = {1UL,2UL,1003UL,1004UL};
+    info.projection_roi     = {5UL,6UL,1007UL,1008UL};
+    info.dose_roi           = {9UL,10UL,111UL,112UL};
+    info.fScanArc           = {10.0f,190.0f};
+    info.eFlip              = kipl::base::ImageFlipHorizontal;
+    info.eRotate            = kipl::base::ImageRotate90;
+    info.eDirection         = kipl::base::RotationDirCCW;
+
+    auto &matrix = config.MatrixInfo;
+    matrix.nDims               = {100UL,200UL,300UL};
+    matrix.fRotation           = 12.5f;
+    matrix.sDestinationPath    = "slices/";
+    matrix.bAutomaticSerialize = false;
+    matrix.sFileMask           = "result_####.tif";
+    matrix.nFirstIndex         = 8UL;
+    matrix.fGrayInterval       = {-0.5f,2.5f};
+    matrix.bUseROI             = true;
+    matrix.roi                 = {10UL,20UL,90UL,180UL};
+    matrix.voi                 = {1UL,2UL,3UL,4UL,5UL,6UL};
+    matrix.FileType            = kipl::io::TIFFfloat;
+    matrix.fVoxelSize          = {0.1f,0.2f,0.3f};
+
+    ModuleConfig module(applicationPath,"Preprocessors");
+    module.m_sSharedObject = "StdPreprocModules";
+    module.m_sModule       = "FullLogNorm";
+    module.m_bActive       = false;
+    module.parameters      = {{"first","1"},{"second","2 3"}};
+    config.modules.push_back(module);
+    config.backprojector.m_sSharedObject = "StdBackProjectors";
+    config.backprojector.m_sModule       = "MultiProjBP";
+    config.backprojector.parameters      = {{"SliceBlock","100"}};
+
+    ReconConfig defaults(""), result = writeAndRead(config,"testXMLRoundTrip.xml");
+
+    // Line by line: one setting each
+    std::istringstream expected(config.WriteXML()), actual(result.WriteXML()), unset(defaults.ProjectionInfo.WriteXML()+defaults.MatrixInfo.WriteXML());
+    std::string expectedLine, actualLine;
+    std::set<std::string> defaultLines;
+    auto trim = [](const std::string &line) { const auto pos = line.find_first_not_of(' '); return pos==std::string::npos ? "" : line.substr(pos); };
+    while (std::getline(unset,expectedLine))
+        if (expectedLine.find("</")!=std::string::npos && expectedLine.find("</projections>")==std::string::npos && expectedLine.find("</matrix>")==std::string::npos)
+            defaultLines.insert(trim(expectedLine));
+    while (std::getline(expected,expectedLine))
+    {
+        ASSERT_TRUE(static_cast<bool>(std::getline(actual,actualLine))) << expectedLine;
+        EXPECT_EQ(actualLine,expectedLine);
+        EXPECT_EQ(defaultLines.count(trim(expectedLine)),0UL) << "not tested, it has the default value: " << expectedLine;
+    }
+    EXPECT_FALSE(static_cast<bool>(std::getline(actual,actualLine))) << actualLine;
+
+    // The file has enough digits
+    EXPECT_EQ(result.ProjectionInfo.fCenter,info.fCenter);
+}
+
+// Empty texts and texts with characters that have a meaning in XML
+TEST(ReconConfigTests, testXMLTexts)
+{
+    for (const std::string text : {"","/data/lead & steel/d<5 mm_####.tif"})
+    {
+        ReconConfig config("");
+        for (auto value : {&config.ProjectionInfo.sPath,&config.ProjectionInfo.sFileMask,&config.ProjectionInfo.sReferencePath,
+                           &config.ProjectionInfo.sOBFileMask,&config.ProjectionInfo.sDCFileMask,
+                           &config.MatrixInfo.sDestinationPath,&config.MatrixInfo.sFileMask})
+            *value = text;
+        const auto result = writeAndRead(config,"testXMLTexts.xml");
+        EXPECT_EQ(result.ProjectionInfo.sPath,text);
+        EXPECT_EQ(result.ProjectionInfo.sFileMask,text);
+        EXPECT_EQ(result.ProjectionInfo.sReferencePath,text);
+        EXPECT_EQ(result.ProjectionInfo.sOBFileMask,text);
+        EXPECT_EQ(result.ProjectionInfo.sDCFileMask,text);
+        EXPECT_EQ(result.MatrixInfo.sDestinationPath,text);
+        EXPECT_EQ(result.MatrixInfo.sFileMask,text);
+    }
+}
+
+// Numbers are read back exactly, and numbers with few digits are written with few digits
+TEST(ReconConfigTests, testXMLNumbers)
+{
+    for (float value : {0.1f,1023.456f,-0.0123456789f,1.0f/3.0f,2047.9999f,1.0e-7f})
+    {
+        ReconConfig config("");
+        config.ProjectionInfo.fCenter     = value;
+        config.ProjectionInfo.fResolution = {value,2.0f*value};
+        config.MatrixInfo.fGrayInterval   = {value,3.0f*value};
+        const auto result = writeAndRead(config,"testXMLNumbers.xml");
+        EXPECT_EQ(result.ProjectionInfo.fCenter,value);
+        EXPECT_EQ(result.ProjectionInfo.fResolution,config.ProjectionInfo.fResolution);
+        EXPECT_EQ(result.MatrixInfo.fGrayInterval,config.MatrixInfo.fGrayInterval);
+    }
+    ReconConfig config("");
+    config.ProjectionInfo.fCenter = 0.1f;
+    EXPECT_NE(config.WriteXML().find("<center>0.1</center>"),std::string::npos);
+}
+
+TEST(ReconConfigTests, testXMLWrongFiles)
+{
+    ReconConfig config("");
+    EXPECT_THROW(config.LoadConfigFile("testXMLNoSuchFile.xml","reconstructor"),ModuleException);
+
+    const std::string otherProgram = "testXMLWrongFiles_program.xml", halfFile = "testXMLWrongFiles_half.xml";
+    const std::string complete     = config.WriteXML();
+    std::ofstream(otherProgram) << "<kiptool>\n</kiptool>\n";
+    std::ofstream(halfFile)     << complete.substr(0UL,complete.size()/2UL);
+    EXPECT_THROW(config.LoadConfigFile(otherProgram,"reconstructor"),ModuleException);
+    EXPECT_THROW(config.LoadConfigFile(halfFile,"reconstructor"),std::exception);
+
+    // NICoreLib up to 4.8.0 does not close the files after an exception, Windows does not delete open files
+    std::error_code ignored;
+    std::filesystem::remove(otherProgram,ignored);
+    std::filesystem::remove(halfFile,ignored);
 }

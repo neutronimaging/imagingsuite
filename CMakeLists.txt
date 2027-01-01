@@ -218,6 +218,7 @@ if(BUILD_GUI)
   # Unit tests: GoogleTest, without Qt
   add_subdirectory(frameworks/tomography/UnitTests/testsupport)
   add_subdirectory(frameworks/tomography/UnitTests/tReconConfig)
+  add_subdirectory(frameworks/tomography/UnitTests/tReconEngine)
   if (NOT WIN32)
     add_subdirectory(frameworks/tomography/UnitTests/tFrameWork)
   endif()

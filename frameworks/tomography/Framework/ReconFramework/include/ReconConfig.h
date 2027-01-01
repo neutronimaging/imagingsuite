@@ -69,8 +69,8 @@ public:
 
         enum eSkipListMode {
             SkipMode_None,  // no skip list
-            SkipMode_Skip, // skip the projection (use case: retakes in the sequence. Angle between projections stays the same)
-            SkipMode_Drop  // drop the projection (use case: bad projection in the sequence. Angle between projections increase with number of dropped projections)
+            SkipMode_Skip, // skip the projection (use case: bad projection in the sequence, its angle is missing. The other projections keep their angles)
+            SkipMode_Drop  // drop the projection (use case: retakes in the sequence. The following projections take the angles, no angle is missing)
         }; 
 
         /// Base constructor, initialize default values.
@@ -95,7 +95,7 @@ public:
         size_t nRepeatedView;       ///< Same view has repeated projections
         ImagingAlgorithms::eAverageImageMethod averageMethod;
         eSkipListMode skipListMode;  ///< Indicates if the skip list is used to skip or drop projections
-        std::set<size_t> nlSkipList;///< List of projection indices that are retakes and will be skipped. This is not a missing angle.
+        std::set<size_t> nlSkipList;///< List of projection indices that are left out, skipListMode tells how the angles are handled
         bool bRepeatLine;           ///< Repeat line this is a part of the repeat sinogram reconstruction
         eScanType scantype;         ///< Indicates how the data was acquired
         size_t nGoldenStartIdx;        ///< Start index of the golden sequence

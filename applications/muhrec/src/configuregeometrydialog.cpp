@@ -559,7 +559,18 @@ int ConfigureGeometryDialog::LoadImages()
 
 
         std::map<float,ProjectionInfo> projlist;
-        BuildFileList(m_Config,projlist);
+        try
+        {
+            BuildFileList(m_Config,projlist);
+        }
+        catch (ReconException & e)
+        {
+            msg<<"Failed to find the projections: "<<e.what();
+            logger(kipl::logging::Logger::LogError,msg.str());
+            loaderror_dlg.setDetailedText(QString::fromStdString(msg.str()));
+            loaderror_dlg.exec();
+            return -1;
+        }
 
         if (ui->radioButton_fromProjections->isChecked())
         {

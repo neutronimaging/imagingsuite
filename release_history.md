@@ -1,6 +1,20 @@
 # Release history
 Releases 4.1 to 4.5.1 are described on https://github.com/neutronimaging/imagingsuite/releases.
 
+## Unreleased
+**Repeat reconstructions of golden ratio scans made with "Skip projections" or "Drop projections"** (4.4.2 to 4.7.0). Every
+second projection was left out, and the numbers in the skip list were not used. Now only the projections in the list are
+left out.
+
+1. The program no longer hangs with "All projections" if the skip list still has numbers from earlier.
+2. Skip list: if the last projection is in the list, the projection after it is not read any more. This includes golden ratio
+   scans with "Drop projections": the last index is the last file, as in sequential scans. Numbers outside a
+   sequential scan do not change its angles any more.
+3. The margin is read from the configuration file. Before, the value was always 2 after loading; the default settings
+   have 5.
+4. Numbers in the configuration file are read back exactly (the center 1023.456 became 1023.46). Empty paths stay empty,
+   and paths and file names can have characters such as `&` and `<`.
+
 ## Release note MuhRec 4.7.0 - January 2027
 This release corrects the back-projectors for parallel beam and the center of rotation. **The results change:** gray values
 with parallel beam are higher, and centers from the center dialog are 0.5 pixels lower. Repeat reconstructions made with
