@@ -23,8 +23,8 @@ The project has a [public webpage](https://neutronimaging.github.io/) where you 
 
 ## Core and GUI libraries from Conan packages
 
-The build takes the core libraries from [NICoreLib](https://github.com/neutronimaging/NICoreLib) (`nicorelib/[>=4.7.1 <5]`)
-and the Qt GUI libraries from [NIGUILib](https://github.com/neutronimaging/NIGUILib) (`niguilib/[>=4.6.1 <5]`) as Conan
+The build takes the core libraries from [NICoreLib](https://github.com/neutronimaging/NICoreLib) (`nicorelib/[>=4.8.1 <5]`)
+and the Qt GUI libraries from [NIGUILib](https://github.com/neutronimaging/NIGUILib) (`niguilib/[>=4.6.2 <5]`) as Conan
 packages (roadmap #P1, #P2). The packages are on Cloudsmith; add its remotes once:
 
 ```bash

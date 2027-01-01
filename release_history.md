@@ -14,6 +14,10 @@ left out.
    have 5.
 4. Numbers in the configuration file are read back exactly (the center 1023.456 became 1023.46). Empty paths stay empty,
    and paths and file names can have characters such as `&` and `<`.
+5. MuhRec no longer crashes at the start when the sample, operator or instrument name was empty, or had an `&`, in the last
+   reconstruction (NICoreLib 4.8.1). With version 4.7.0 or older, delete the file `.imagingtools/CurrentRecon.xml` in the home
+   folder to start MuhRec again.
+6. The median filter no longer crashes with images smaller than the filter (#422, NICoreLib 4.8.0).
 
 ## Release note MuhRec 4.7.0 - January 2027
 This release corrects the back-projectors for parallel beam and the center of rotation. **The results change:** gray values
