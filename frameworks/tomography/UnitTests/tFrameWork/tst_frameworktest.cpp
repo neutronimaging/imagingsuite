@@ -1038,9 +1038,30 @@ TEST_F(FrameWorkTest, testBuildFileList_GeneratedInvGolden)
     ASSERT_TRUE(nicore::test::qcompareEqual(sum,1.0f)) << msg.str();
 }
 
+// The scan starts later in the sequence: the same angles with the numbers 10 to 29 and with 12 to 31 from start index 2
 TEST_F(FrameWorkTest, testBuildFileList_GeneratedInvGolden_delay)
 {
+    ReconConfig config("");
+    config.ProjectionInfo.sFileMask = "test_####.fits";
+    config.ProjectionInfo.fScanArc  = {0.0f,180.0f};
+    config.ProjectionInfo.scantype  = ReconConfig::cProjections::InvGoldenSectionScan;
 
+    const size_t count = 20UL;
+    auto expected = invGoldenAngles(static_cast<int>(count),10,180.0f);
+    std::sort(expected.begin(),expected.end());
+    for (size_t start : {0UL,2UL})
+    {
+        config.ProjectionInfo.nGoldenStartIdx = start;
+        config.ProjectionInfo.nFirstIndex     = 10UL+start;
+        config.ProjectionInfo.nLastIndex      = config.ProjectionInfo.nFirstIndex+count-1UL;
+
+        std::map<float,ProjectionInfo> projectionList;
+        BuildFileList(config,projectionList);
+        NICORE_COMPARE(projectionList.size(), count);
+        size_t i = 0UL;
+        for (const auto &item : projectionList)
+            ASSERT_NEAR(item.first,expected[i++],1.0e-3f) << "start index " << start;
+    }
 }
 
 TEST_F(FrameWorkTest, testBuildFileList)

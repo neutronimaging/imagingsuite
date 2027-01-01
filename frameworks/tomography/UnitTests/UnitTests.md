@@ -22,6 +22,11 @@ ctest -j 8                                              # all tests, each in its
 ## tReconConfig
 - Tests for the CLI arguments are implemented
 - Default constructor, Copy constructor and assignment
-- No further tests
+- Configuration file: all settings written and read back, wrong files
+
+## tReconEngine
+- Complete reconstructions with `ReconFactory` and `ReconEngine` from projection files, modules loaded from their libraries
+- Gray values, position and background of a disc for the three back-projectors; open beam, dark current and dose with
+  `FullLogNorm`; size of the slice blocks; slices on disk; error messages for wrong input
 
 ## tFramework
