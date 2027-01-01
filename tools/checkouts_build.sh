@@ -63,5 +63,6 @@ for checkout in "$nicorelib" "$niguilib"; do
     (cd "$checkout" && conan build . --version $version --profile:all "$profile" --build=missing)
 done
 echo "=== imagingsuite: $(git log --oneline -1)"
-conan build . --profile:all "$profile" --build=missing
+# --lockfile="": without conan.lock, which has the released versions
+conan build . --profile:all "$profile" --build=missing --lockfile=""
 check

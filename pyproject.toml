@@ -42,14 +42,14 @@ skip = "*-win32 *-manylinux_i686 *-musllinux*"
 test-requires = ["pytest"]
 test-command = "pytest {project}/package/tests -v"
 
-# NICoreLib on Linux: only its recipe comes from Cloudsmith (conan download --only-recipe, the version range of
-# conanfile.py); conan install then uses ConanCenter alone and compiles what it lacks. The Linux binaries on Cloudsmith,
+# NICoreLib on Linux: only its recipe comes from Cloudsmith (conan download --only-recipe, the version in
+# conan.lock); conan install then uses ConanCenter alone and compiles what it lacks. The Linux binaries on Cloudsmith,
 # also those of the dependencies (openblas, armadillo, ...), are built on ubuntu-22.04 and need a newer glibc than
 # manylinux_2_28. macOS and Windows use the binaries (remotes from conan-config).
 [tool.cibuildwheel.linux]
 before-test = "ln -sf {project}/TestData $(dirname {project})/TestData"
 before-all = "yum install -y gcc-toolset-11-gcc gcc-toolset-11-gcc-c++ gcc-toolset-11-binutils patchelf"
-before-build = "pip install conan && conan profile detect --force && conan remote add nicorelib-release https://conan.cloudsmith.io/neutronimaging/nicorelib-release/ --force && conan download \"nicorelib/[>=4.7 <5]\" --only-recipe -r nicorelib-release && conan install {project} -r conancenter -o \"&:gui=False\" --build=missing -of {project}/generators -pr:h {project}/profiles/linux_gcc_11_release -pr:b default"
+before-build = "pip install conan && conan profile detect --force && conan remote add nicorelib-release https://conan.cloudsmith.io/neutronimaging/nicorelib-release/ --force && conan download $(grep -o 'nicorelib/[^%]*' {project}/conan.lock) --only-recipe -r nicorelib-release && conan install {project} -r conancenter -o \"&:gui=False\" --build=missing -of {project}/generators -pr:h {project}/profiles/linux_gcc_11_release -pr:b default"
 environment = { PATH = "/opt/rh/gcc-toolset-11/root/usr/bin:/usr/local/bin:$PATH", BUILD_GUI = "OFF" }
 # Set by the workflow, so that the Conan packages can be cached; without it Conan uses its home in the container
 environment-pass = ["CONAN_HOME"]

@@ -48,28 +48,43 @@ The option `-o "&:gui=False"` builds without Qt and NIGUILib, as for the Python 
 - **Changes** to the libraries go to NICoreLib and NIGUILib. The copies `core/` and `GUI/qt` were removed after release 4.6.0.
 
 The version ranges take releases only (`nicorelib-release`, `niguilib-release`). To build against the development versions
-(`nicorelib-devel`, `niguilib-devel`) add `-cc core.version_ranges:resolve_prereleases=True --update`.
+(`nicorelib-devel`, `niguilib-devel`) add `--lockfile="" -cc core.version_ranges:resolve_prereleases=True --update`.
+
+### Fixed package versions
+
+`conan.lock` has the exact version of every Conan package, for Linux, macOS and Windows. Conan uses it by itself, so a later
+build of a commit or release gets the same packages (roadmap #D3). `conanfile.py` still says which versions are allowed.
+
+Newer packages are a change of this file, which needs bash and a commit:
+
+```bash
+bash tools/update_lockfile.sh nicorelib niguilib   # only these packages
+bash tools/update_lockfile.sh                      # all packages
+```
+
+If Conan stops with `Requirement '...' not in lockfile`, `conanfile.py` was changed without `conan.lock`: run the script for
+that package. `--lockfile=""` builds without the file, with the newest versions that `conanfile.py` allows.
 
 ### Working on NICoreLib or NIGUILib at the same time
 
 imagingsuite can use local checkouts of the libraries instead of the released packages, so a change can be tried in MuhRec
-without a release (roadmap #D5). Register the checkout once, with a version above the latest release (with its own
+without a release (roadmap #D5). Register the checkout once, with a version above every release (with its own
 development version the range does not pick it):
 
 ```bash
-conan editable add ../NICoreLib --version 4.7.1
+conan editable add ../NICoreLib --version 4.999.0
 ```
 
-After every change build the library, then imagingsuite. The second build also copies the new libraries to MuhRec; without
+After every change build the library, then imagingsuite, without `conan.lock` because it has the released versions. The second build also copies the new libraries to MuhRec; without
 it MuhRec runs with the old ones:
 
 ```bash
-(cd ../NICoreLib && conan build . --version 4.7.1 --profile:all ../imagingsuite/profiles/<profile> --build=missing)
-conan build . --profile:all profiles/<profile> --build=missing
+(cd ../NICoreLib && conan build . --version 4.999.0 --profile:all ../imagingsuite/profiles/<profile> --build=missing)
+conan build . --profile:all profiles/<profile> --build=missing --lockfile=""
 ```
 
-`nicorelib/4.7.1 - Editable` in Conan's output shows that the checkout is used. NIGUILib works in the same way
-(`conan editable add ../NIGUILib --version 4.6.1`, built after NICoreLib and before imagingsuite). If a public header of
+`nicorelib/4.999.0 - Editable` in Conan's output shows that the checkout is used. NIGUILib works in the same way
+(`conan editable add ../NIGUILib --version 4.999.0`, built after NICoreLib and before imagingsuite). If a public header of
 NICoreLib changes, use a NIGUILib checkout too: the released NIGUILib was compiled with the old header.
 
 Back to the released packages:
